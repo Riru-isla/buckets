@@ -25,6 +25,10 @@ module ErrorRendering
     render json: { error: body }, status: status
   end
 
+  def render_rate_limited
+    render_error(:too_many_requests, "rate_limited", "Too many attempts, try again later")
+  end
+
   def render_validation_errors(record)
     render_error(:unprocessable_content, "validation_failed", record.errors.full_messages.to_sentence,
                  details: record.errors.to_hash)

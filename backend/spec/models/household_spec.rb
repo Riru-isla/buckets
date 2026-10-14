@@ -14,6 +14,13 @@ RSpec.describe Household do
       expect(household.invite_code).to match(/\A[A-HJ-NP-Z2-9]{8}\z/)
     end
 
+    it "retries when a generated code is already taken" do
+      create(:household, invite_code: "AAAAAAAA")
+      allow(described_class::INVITE_CODE_ALPHABET).to receive(:sample).and_return(*Array.new(8, "A"), *Array.new(8, "B"))
+
+      expect(create(:household).invite_code).to eq("BBBBBBBB")
+    end
+
     it "keeps an explicitly given code" do
       expect(create(:household, invite_code: "ABCD2345").invite_code).to eq("ABCD2345")
     end

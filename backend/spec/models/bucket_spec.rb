@@ -50,6 +50,16 @@ RSpec.describe Bucket do
       expect(current_month.bucket_allocations.find_by(bucket: bucket).amount).to eq(1000)
     end
 
+    it "keeps an explicit position" do
+      expect(create(:bucket, household: household, position: 5).position).to eq(5)
+    end
+
+    it "is allocated exactly once for a household that had no open month (legacy data)" do
+      household.months.delete_all
+      bucket = create(:bucket, household: household, monthly_amount: "300.00")
+      expect(household.current_month.bucket_allocations.where(bucket: bucket).pluck(:amount)).to eq([ 300 ])
+    end
+
     it "is appended at the end" do
       first = create(:bucket, household: household)
       second = create(:bucket, household: household)

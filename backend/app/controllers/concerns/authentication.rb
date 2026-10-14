@@ -21,7 +21,7 @@ module Authentication
   attr_reader :current_user
 
   def current_household
-    current_user&.household
+    current_user.household
   end
 
   def require_authentication

@@ -30,7 +30,7 @@ class Bucket < ApplicationRecord
   def archive!
     transaction do
       update!(archived_at: Time.current)
-      household.current_month&.bucket_allocations&.where(bucket: self)&.destroy_all
+      household.current_month!.bucket_allocations.where(bucket: self).destroy_all
     end
   end
 
@@ -39,13 +39,14 @@ class Bucket < ApplicationRecord
     transaction do
       update!(attributes)
       if apply_to_current_month && saved_change_to_monthly_amount?
-        current_allocation&.update!(amount: monthly_amount)
+        current_allocation.update!(amount: monthly_amount)
       end
     end
   end
 
+  # Active buckets always have an allocation in the open month.
   def current_allocation
-    household.current_month&.bucket_allocations&.find_by(bucket: self)
+    household.current_month!.bucket_allocations.find_by!(bucket: self)
   end
 
   private
@@ -55,6 +56,7 @@ class Bucket < ApplicationRecord
   end
 
   def allocate_in_current_month
-    household.current_month&.bucket_allocations&.create!(bucket: self, amount: monthly_amount)
+    # find_or_create: opening a month (legacy households) already snapshots this bucket.
+    household.current_month!.bucket_allocations.find_or_create_by!(bucket: self) { |a| a.amount = monthly_amount }
   end
 end

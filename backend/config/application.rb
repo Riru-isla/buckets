@@ -30,7 +30,7 @@ module Backend
     config.api_only = true
 
     # Month boundaries ("which month is it now?") are computed in this zone.
-    config.time_zone = ENV.fetch("APP_TIME_ZONE", "Europe/London")
+    config.time_zone = ENV.fetch("APP_TIME_ZONE", "Europe/Madrid")
 
     config.generators do |g|
       g.test_framework :rspec, fixture: false

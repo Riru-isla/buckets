@@ -30,4 +30,10 @@ RSpec.describe BucketAllocation do
     expect(allocation.reload.update(amount: "1.00")).to be(false)
     expect(allocation.errors[:month]).to include("is closed and can no longer be changed")
   end
+
+  it "reports a missing month instead of crashing" do
+    allocation.month = nil
+    expect(allocation).not_to be_valid
+    expect(allocation.errors[:month]).to include("must exist")
+  end
 end

@@ -24,7 +24,7 @@ bin/dev      # installs deps if needed, prepares the DB, starts API (:3000) + we
 
 Open http://localhost:5173. Ctrl-C stops both servers.
 
-Run the backend tests with `cd backend && bundle exec rspec`. Coverage is enforced (≥ 90% lines); the HTML report lands in `backend/coverage/index.html`.
+Run the backend tests with `cd backend && bundle exec rspec`. Coverage is enforced (100% lines, ≥ 95% branches); the HTML report lands in `backend/coverage/index.html`.
 
 ## API (v1)
 
@@ -60,3 +60,4 @@ Errors always look like `{ "error": { "code", "message", "details"? } }`.
 - `ANTHROPIC_API_KEY` — cloud LLM tasks
 - `OLLAMA_URL` — local LLM tasks (default `http://localhost:11434`)
 - `DATABASE_URL` — optional, overrides `config/database.yml`
+- `APP_TIME_ZONE` — decides when a month starts/ends (default `Europe/Madrid`)

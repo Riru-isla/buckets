@@ -59,6 +59,11 @@ RSpec.describe "Auth sessions" do
       expect(RefreshToken.find_active(raw)).to be_present
     end
 
+    it "succeeds quietly for an unknown refresh token" do
+      delete "/api/v1/auth/logout", params: { refresh_token: "unknown" }, headers: auth_headers(user), as: :json
+      expect(response).to have_http_status(:no_content)
+    end
+
     it "requires authentication" do
       delete "/api/v1/auth/logout", params: { refresh_token: "x" }, as: :json
       expect(response).to have_http_status(:unauthorized)

@@ -7,7 +7,7 @@ module Api
       class RegistrationsController < ApplicationController
         allow_unauthenticated_access
         rate_limit to: 10, within: 3.minutes, only: :create,
-                   with: -> { render_error(:too_many_requests, "rate_limited", "Too many attempts, try again later") }
+                   with: -> { render_rate_limited }
 
         def create
           user = User.new(params.permit(:email, :password, :display_name))

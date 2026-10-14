@@ -16,7 +16,6 @@ module Api
       # POST /api/v1/buckets { name, kind, monthly_amount }
       # Also allocates it in the current open month.
       def create
-        current_household.current_month!
         bucket = current_household.buckets.create!(bucket_params)
         render json: { bucket: BucketSerializer.call(bucket) }, status: :created
       end
