@@ -4,11 +4,14 @@ class Household < ApplicationRecord
   INVITE_CODE_ALPHABET = ("A".."Z").to_a + ("2".."9").to_a - %w[O I]
 
   has_many :users, dependent: :restrict_with_error
+  has_many :months, dependent: :destroy
+  has_many :buckets, dependent: :destroy
 
   validates :name, presence: true, length: { maximum: 100 }
   validates :invite_code, presence: true, uniqueness: true
 
   before_validation :assign_invite_code, on: :create
+  after_create :open_first_month
 
   def self.normalize_invite_code(code)
     code.to_s.strip.upcase
@@ -16,6 +19,15 @@ class Household < ApplicationRecord
 
   def owner
     users.find_by(role: :owner)
+  end
+
+  def current_month
+    months.find_by(status: :open)
+  end
+
+  # Households always have an open month; this also covers data created before months existed.
+  def current_month!
+    current_month || Month.open_for!(self)
   end
 
   def regenerate_invite_code!
@@ -33,5 +45,9 @@ class Household < ApplicationRecord
       self.invite_code = Array.new(INVITE_CODE_LENGTH) { INVITE_CODE_ALPHABET.sample(random: SecureRandom) }.join
       break unless Household.exists?(invite_code: invite_code)
     end
+  end
+
+  def open_first_month
+    Month.open_for!(self)
   end
 end

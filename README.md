@@ -24,7 +24,7 @@ bin/dev      # installs deps if needed, prepares the DB, starts API (:3000) + we
 
 Open http://localhost:5173. Ctrl-C stops both servers.
 
-Run the backend tests with `cd backend && bin/rails test`.
+Run the backend tests with `cd backend && bundle exec rspec`. Coverage is enforced (≥ 90% lines); the HTML report lands in `backend/coverage/index.html`.
 
 ## API (v1)
 
@@ -42,6 +42,16 @@ Auth is JWT-based so web and a future iOS app share it:
 | GET/PATCH | `/api/v1/me` | ✓ | `display_name`, `currency_symbol` (€ £ $ ¥) |
 | GET/PATCH | `/api/v1/household` | ✓ | rename is owner-only; invite code only visible to owner |
 | POST | `/api/v1/household/invite_code` | owner | regenerates the invite code |
+| GET | `/api/v1/months` | ✓ | household months, newest first |
+| GET | `/api/v1/months/current` | ✓ | open month + allocations; `needs_closing` once the calendar moves on |
+| GET | `/api/v1/months/:id` | ✓ | |
+| POST | `/api/v1/months/:id/close` | ✓ | closes it and returns the newly opened month (skipped months are not created) |
+| PATCH | `/api/v1/months/:month_id/allocations/:id` | ✓ | `amount` — adjust one bucket for that month only |
+| GET/POST | `/api/v1/buckets` | ✓ | `name, kind (spending\|savings), monthly_amount`; new buckets are allocated in the open month |
+| GET/PATCH | `/api/v1/buckets/:id` | ✓ | also `position`; `apply_to_current_month` (default true) |
+| DELETE | `/api/v1/buckets/:id` | ✓ | archives (soft delete), history is kept |
+
+Amounts are sent and returned as strings with 2 decimals (`"1000.00"`).
 
 Errors always look like `{ "error": { "code", "message", "details"? } }`.
 

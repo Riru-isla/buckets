@@ -17,6 +17,13 @@ Rails.application.routes.draw do
       resource :household, only: %i[show update] do
         post :invite_code, action: :regenerate_invite_code
       end
+
+      resources :months, only: %i[index show] do
+        get :current, on: :collection
+        post :close, on: :member
+        resources :allocations, only: :update, controller: :bucket_allocations
+      end
+      resources :buckets, except: %i[new edit]
     end
   end
 end

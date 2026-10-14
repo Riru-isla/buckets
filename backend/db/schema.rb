@@ -10,9 +10,35 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_14_120327) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_14_121632) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "bucket_allocations", force: :cascade do |t|
+    t.bigint "month_id", null: false
+    t.bigint "bucket_id", null: false
+    t.decimal "amount", precision: 12, scale: 2, default: "0.0", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bucket_id"], name: "index_bucket_allocations_on_bucket_id"
+    t.index ["month_id", "bucket_id"], name: "index_bucket_allocations_on_month_id_and_bucket_id", unique: true
+    t.index ["month_id"], name: "index_bucket_allocations_on_month_id"
+    t.check_constraint "amount >= 0::numeric", name: "bucket_allocations_amount_non_negative"
+  end
+
+  create_table "buckets", force: :cascade do |t|
+    t.bigint "household_id", null: false
+    t.string "name", null: false
+    t.integer "kind", default: 0, null: false
+    t.decimal "monthly_amount", precision: 12, scale: 2, default: "0.0", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "household_id, lower((name)::text)", name: "index_buckets_unique_active_name", unique: true, where: "(archived_at IS NULL)"
+    t.index ["household_id"], name: "index_buckets_on_household_id"
+    t.check_constraint "monthly_amount >= 0::numeric", name: "buckets_monthly_amount_non_negative"
+  end
 
   create_table "households", force: :cascade do |t|
     t.string "name", null: false
@@ -20,6 +46,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_14_120327) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["invite_code"], name: "index_households_on_invite_code", unique: true
+  end
+
+  create_table "months", force: :cascade do |t|
+    t.bigint "household_id", null: false
+    t.date "starts_on", null: false
+    t.integer "status", default: 0, null: false
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["household_id", "starts_on"], name: "index_months_on_household_id_and_starts_on", unique: true
+    t.index ["household_id"], name: "index_months_on_household_id"
+    t.index ["household_id"], name: "index_months_one_open_per_household", unique: true, where: "(status = 0)"
+    t.check_constraint "EXTRACT(day FROM starts_on) = 1::numeric", name: "months_starts_on_first_day"
   end
 
   create_table "refresh_tokens", force: :cascade do |t|
@@ -46,6 +85,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_14_120327) do
     t.index ["household_id"], name: "index_users_on_household_id"
   end
 
+  add_foreign_key "bucket_allocations", "buckets"
+  add_foreign_key "bucket_allocations", "months"
+  add_foreign_key "buckets", "households"
+  add_foreign_key "months", "households"
   add_foreign_key "refresh_tokens", "users"
   add_foreign_key "users", "households"
 end

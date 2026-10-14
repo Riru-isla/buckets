@@ -1,0 +1,85 @@
+require "rails_helper"
+
+RSpec.describe "/api/v1/months" do
+  let(:household) { travel_to(Date.new(2026, 10, 5)) { create(:household) } }
+  let(:user) { create(:user, household: household) }
+  let(:october) { household.current_month }
+
+  before do
+    create(:bucket, household: household, name: "Savings", kind: :savings, monthly_amount: "1000.00")
+    create(:bucket, household: household, name: "Day to day", monthly_amount: "1000.00")
+  end
+
+  describe "GET /current" do
+    it "returns the open month with its allocations in bucket order" do
+      travel_to Date.new(2026, 10, 14) do
+        get "/api/v1/months/current", headers: auth_headers(user)
+      end
+
+      expect(json["month"]).to include(
+        "id" => october.id, "year" => 2026, "month" => 10, "starts_on" => "2026-10-01",
+        "ends_on" => "2026-10-31", "status" => "open", "needs_closing" => false, "total_allocated" => "2000.00"
+      )
+      expect(json.dig("month", "allocations").map { it["bucket_name"] }).to eq([ "Savings", "Day to day" ])
+      expect(json.dig("month", "allocations").first).to include("kind" => "savings", "amount" => "1000.00")
+    end
+
+    it "flags the month for closing once the calendar moves on" do
+      travel_to Date.new(2026, 11, 2) do
+        get "/api/v1/months/current", headers: auth_headers(user)
+      end
+      expect(json.dig("month", "needs_closing")).to be(true)
+    end
+  end
+
+  describe "GET /" do
+    it "lists the household's months newest first, without allocations" do
+      create(:month, household: household, starts_on: Date.new(2026, 9, 1))
+      create(:month, household: create(:household), starts_on: Date.new(2026, 8, 1))
+
+      get "/api/v1/months", headers: auth_headers(user)
+
+      expect(json["months"].map { it["starts_on"] }).to eq(%w[2026-10-01 2026-09-01])
+      expect(json["months"].first).not_to have_key("allocations")
+    end
+  end
+
+  describe "GET /:id" do
+    it "shows a month of the household" do
+      get "/api/v1/months/#{october.id}", headers: auth_headers(user)
+      expect(json.dig("month", "id")).to eq(october.id)
+    end
+
+    it "returns 404 for another household's month" do
+      get "/api/v1/months/#{create(:household).current_month.id}", headers: auth_headers(user)
+      expect(response).to have_http_status(:not_found)
+      expect(json.dig("error", "code")).to eq("not_found")
+    end
+  end
+
+  describe "POST /:id/close" do
+    it "closes the month and returns the new open month" do
+      travel_to Date.new(2026, 11, 1) do
+        post "/api/v1/months/#{october.id}/close", headers: auth_headers(user)
+      end
+
+      expect(response).to have_http_status(:ok)
+      expect(json["month"]).to include("starts_on" => "2026-11-01", "status" => "open", "total_allocated" => "2000.00")
+      expect(october.reload).to be_closed
+    end
+
+    it "refuses to close an already closed month" do
+      closed = create(:month, household: household, starts_on: Date.new(2026, 9, 1))
+      post "/api/v1/months/#{closed.id}/close", headers: auth_headers(user)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json.dig("error", "code")).to eq("month_not_open")
+    end
+
+    it "cannot close another household's month" do
+      other_month = create(:household).current_month
+      post "/api/v1/months/#{other_month.id}/close", headers: auth_headers(user)
+      expect(response).to have_http_status(:not_found)
+      expect(other_month.reload).to be_open
+    end
+  end
+end

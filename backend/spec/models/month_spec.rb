@@ -1,0 +1,76 @@
+require "rails_helper"
+
+RSpec.describe Month do
+  let(:household) { create(:household) }
+
+  it { is_expected.to belong_to(:household) }
+  it { is_expected.to have_many(:bucket_allocations).dependent(:destroy) }
+  it { is_expected.to define_enum_for(:status).with_values(open: 0, closed: 1) }
+
+  describe "validations" do
+    it "requires starts_on to be the first day of a month" do
+      month = build(:month, household: household, starts_on: Date.new(2026, 9, 15))
+      expect(month).not_to be_valid
+      expect(month.errors[:starts_on]).to include("must be the first day of a month")
+    end
+
+    it "is unique per household and period" do
+      month = build(:month, household: household, starts_on: household.current_month.starts_on)
+      expect(month).not_to be_valid
+    end
+
+    it "allows the same period in different households" do
+      other = create(:household)
+      expect(other.current_month.starts_on).to eq(household.current_month.starts_on)
+    end
+
+    it "only allows one open month per household (database constraint)" do
+      second_open = build(:month, household: household, starts_on: 2.months.ago.to_date.beginning_of_month,
+                                  status: :open, closed_at: nil)
+      expect { second_open.save!(validate: false) }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+  end
+
+  describe ".open_for!" do
+    it "snapshots active buckets' monthly amounts as allocations" do
+      create(:bucket, household: household, name: "Savings", monthly_amount: "1000.00")
+      create(:bucket, household: household, name: "Day to day", monthly_amount: "750.50")
+      create(:bucket, household: household, name: "Old").archive!
+      household.current_month.update!(status: :closed)
+
+      month = described_class.open_for!(household, Date.new(2030, 1, 20))
+
+      expect(month.starts_on).to eq(Date.new(2030, 1, 1))
+      expect(month.bucket_allocations.map { |a| [ a.bucket.name, a.amount ] })
+        .to contain_exactly([ "Savings", 1000.00 ], [ "Day to day", 750.50 ])
+    end
+  end
+
+  describe "#needs_closing?" do
+    let(:month) { household.current_month }
+
+    it "is false during the month itself" do
+      expect(month.needs_closing?(month.starts_on + 20.days)).to be(false)
+    end
+
+    it "is true once the calendar has moved on" do
+      expect(month.needs_closing?(month.starts_on.next_month)).to be(true)
+    end
+
+    it "is false for closed months" do
+      month.update!(status: :closed)
+      expect(month.needs_closing?(month.starts_on.next_month)).to be(false)
+    end
+  end
+
+  it "#ends_on is the last day of the month" do
+    month = build(:month, starts_on: Date.new(2028, 2, 1))
+    expect(month.ends_on).to eq(Date.new(2028, 2, 29))
+  end
+
+  it "#total_allocated sums the month's allocations exactly" do
+    create(:bucket, household: household, monthly_amount: "0.10")
+    create(:bucket, household: household, monthly_amount: "0.20")
+    expect(household.current_month.total_allocated).to eq(BigDecimal("0.30"))
+  end
+end

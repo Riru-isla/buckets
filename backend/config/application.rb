@@ -28,5 +28,13 @@ module Backend
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
+
+    # Month boundaries ("which month is it now?") are computed in this zone.
+    config.time_zone = ENV.fetch("APP_TIME_ZONE", "Europe/London")
+
+    config.generators do |g|
+      g.test_framework :rspec, fixture: false
+      g.fixture_replacement :factory_bot, dir: "spec/factories"
+    end
   end
 end
