@@ -1,0 +1,20 @@
+owner:
+  household: smith
+  email: alex@example.test
+  password_digest: <%= BCrypt::Password.create("password123", cost: BCrypt::Engine::MIN_COST) %>
+  display_name: Alex
+  role: owner
+
+member:
+  household: smith
+  email: sam@example.test
+  password_digest: <%= BCrypt::Password.create("password123", cost: BCrypt::Engine::MIN_COST) %>
+  display_name: Sam
+  role: member
+
+outsider:
+  household: other
+  email: jo@example.test
+  password_digest: <%= BCrypt::Password.create("password123", cost: BCrypt::Engine::MIN_COST) %>
+  display_name: Jo
+  role: owner

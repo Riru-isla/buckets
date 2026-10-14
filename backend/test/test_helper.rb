@@ -9,7 +9,15 @@ module ActiveSupport
 
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
+  end
+end
 
-    # Add more helper methods to be used by all tests here...
+class ActionDispatch::IntegrationTest
+  def auth_headers(user)
+    { "Authorization" => "Bearer #{Auth::AccessToken.encode(user)}" }
+  end
+
+  def json
+    response.parsed_body
   end
 end

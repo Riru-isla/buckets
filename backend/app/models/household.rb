@@ -1,0 +1,37 @@
+class Household < ApplicationRecord
+  INVITE_CODE_LENGTH = 8
+  # No 0/O/1/I to keep codes easy to read out loud or type on a phone.
+  INVITE_CODE_ALPHABET = ("A".."Z").to_a + ("2".."9").to_a - %w[O I]
+
+  has_many :users, dependent: :restrict_with_error
+
+  validates :name, presence: true, length: { maximum: 100 }
+  validates :invite_code, presence: true, uniqueness: true
+
+  before_validation :assign_invite_code, on: :create
+
+  def self.normalize_invite_code(code)
+    code.to_s.strip.upcase
+  end
+
+  def owner
+    users.find_by(role: :owner)
+  end
+
+  def regenerate_invite_code!
+    self.invite_code = nil
+    assign_invite_code
+    save!
+  end
+
+  private
+
+  def assign_invite_code
+    return if invite_code.present?
+
+    loop do
+      self.invite_code = Array.new(INVITE_CODE_LENGTH) { INVITE_CODE_ALPHABET.sample(random: SecureRandom) }.join
+      break unless Household.exists?(invite_code: invite_code)
+    end
+  end
+end
