@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import BucketList from '@/components/BucketList.vue'
+import { useBudgetStore } from '@/stores/budget'
+import { sampleMonth, testingPinia } from './helpers'
+
+function mountList(monthOverrides) {
+  const wrapper = mount(BucketList, {
+    props: { month: sampleMonth(monthOverrides) },
+    global: { plugins: [testingPinia()] },
+  })
+  return { wrapper, budget: useBudgetStore() }
+}
+
+describe('BucketList', () => {
+  it('shows an empty state', () => {
+    expect(mountList({ allocations: [] }).wrapper.text()).toContain(
+      'Split your income into buckets',
+    )
+  })
+
+  it('lists buckets with their share of expected income', () => {
+    const { wrapper } = mountList()
+    const rows = wrapper.findAll('.row')
+    expect(rows[0].text()).toContain('Savings')
+    expect(rows[0].find('.tag').text()).toBe('Savings')
+    expect(rows[0].text()).toContain('33% of income')
+    expect(rows[1].find('.tag').exists()).toBe(false)
+    expect(rows[1].get('.bar-fill').attributes('style')).toContain('width: 33.3')
+  })
+
+  it("updates a bucket's monthly amount", async () => {
+    const { wrapper, budget } = mountList()
+    await wrapper.get('[aria-label="Edit Day to day monthly amount"]').trigger('click')
+    await wrapper.get('input[aria-label="Day to day monthly amount"]').setValue('1200')
+    await wrapper.get('input[aria-label="Day to day monthly amount"]').trigger('keydown.enter')
+    expect(budget.updateBucket).toHaveBeenCalledWith(42, { monthly_amount: '1200.00' })
+  })
+
+  it('removes a bucket after confirmation', async () => {
+    const { wrapper, budget } = mountList()
+    await wrapper.get('.confirm-button button').trigger('click')
+    await wrapper.get('.confirm-prompt button').trigger('click')
+    expect(budget.archiveBucket).toHaveBeenCalledWith(41)
+  })
+
+  it('adds a bucket and resets the form', async () => {
+    const { wrapper, budget } = mountList()
+    await wrapper.get('[aria-label="New bucket name"]').setValue('Emergency')
+    await wrapper.get('[aria-label="New bucket monthly amount"]').setValue('250,5')
+    await wrapper.get('[aria-label="New bucket type"]').setValue('savings')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(budget.createBucket).toHaveBeenCalledWith({
+      name: 'Emergency',
+      monthly_amount: '250.50',
+      kind: 'savings',
+    })
+    expect(wrapper.get('[aria-label="New bucket type"]').element.value).toBe('spending')
+  })
+
+  it('validates the new bucket form', async () => {
+    const { wrapper, budget } = mountList()
+    await wrapper.get('[aria-label="New bucket monthly amount"]').setValue('100')
+    await wrapper.get('form').trigger('submit')
+    expect(budget.createBucket).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      'Give the bucket a name and a monthly amount.',
+    )
+  })
+
+  it('keeps the form on server errors', async () => {
+    const { wrapper, budget } = mountList()
+    budget.createBucket.mockRejectedValue(new Error('Name has already been taken'))
+    await wrapper.get('[aria-label="New bucket name"]').setValue('Savings')
+    await wrapper.get('[aria-label="New bucket monthly amount"]').setValue('1')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[aria-label="New bucket name"]').element.value).toBe('Savings')
+  })
+})
