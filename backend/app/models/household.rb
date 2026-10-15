@@ -6,6 +6,7 @@ class Household < ApplicationRecord
   has_many :users, dependent: :restrict_with_error
   has_many :months, dependent: :destroy
   has_many :buckets, dependent: :destroy
+  has_many :income_sources, dependent: :destroy
 
   validates :name, presence: true, length: { maximum: 100 }
   validates :invite_code, presence: true, uniqueness: true

@@ -4,6 +4,7 @@ class Month < ApplicationRecord
   belongs_to :household
   has_many :bucket_allocations, dependent: :destroy
   has_many :buckets, through: :bucket_allocations
+  has_many :income_entries, dependent: :destroy
 
   enum :status, { open: 0, closed: 1 }, validate: true
 
@@ -12,13 +13,17 @@ class Month < ApplicationRecord
 
   scope :newest_first, -> { order(starts_on: :desc) }
 
-  # Creates the month and snapshots every active bucket's monthly amount into
-  # this month's allocations. Later edits to a bucket don't rewrite history.
+  # Creates the month and snapshots every active bucket's monthly amount and
+  # every active income source's expected amount. Later edits to buckets or
+  # sources don't rewrite history.
   def self.open_for!(household, date = Date.current)
     transaction do
       month = household.months.create!(starts_on: date.beginning_of_month)
       household.buckets.active.find_each do |bucket|
         month.bucket_allocations.create!(bucket: bucket, amount: bucket.monthly_amount)
+      end
+      household.income_sources.active.find_each do |source|
+        month.income_entries.create!(income_source: source, expected_amount: source.expected_amount)
       end
       month
     end
@@ -36,6 +41,20 @@ class Month < ApplicationRecord
 
   def total_allocated
     bucket_allocations.sum(:amount)
+  end
+
+  def expected_income
+    income_entries.sum(:expected_amount)
+  end
+
+  # Only counts money that has actually arrived.
+  def real_income
+    income_entries.sum(:real_amount)
+  end
+
+  # Expected income not yet assigned to any bucket (negative = over-allocated).
+  def unallocated
+    expected_income - total_allocated
   end
 
   private

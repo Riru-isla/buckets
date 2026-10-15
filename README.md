@@ -24,7 +24,7 @@ bin/dev      # installs deps if needed, prepares the DB, starts API (:3000) + we
 
 Open http://localhost:5173. Ctrl-C stops both servers.
 
-Run the backend tests with `cd backend && bundle exec rspec`. Coverage is enforced (100% lines, ≥ 95% branches); the HTML report lands in `backend/coverage/index.html`.
+Run the backend tests with `cd backend && bundle exec rspec`. Coverage is enforced (100% lines and branches); the HTML report lands in `backend/coverage/index.html`.
 
 ## API (v1)
 
@@ -50,6 +50,12 @@ Auth is JWT-based so web and a future iOS app share it:
 | GET/POST | `/api/v1/buckets` | ✓ | `name, kind (spending\|savings), monthly_amount`; new buckets are allocated in the open month |
 | GET/PATCH | `/api/v1/buckets/:id` | ✓ | also `position`; `apply_to_current_month` (default true) |
 | DELETE | `/api/v1/buckets/:id` | ✓ | archives (soft delete), history is kept |
+| GET/POST | `/api/v1/income_sources` | ✓ | `name, expected_amount`; new sources are added to the open month |
+| GET/PATCH | `/api/v1/income_sources/:id` | ✓ | also `position`; `apply_to_current_month` (default true) |
+| DELETE | `/api/v1/income_sources/:id` | ✓ | archives; keeps this month's entry if money was already received |
+| PATCH | `/api/v1/months/:month_id/income_entries/:id` | ✓ | `real_amount` (null = not received yet), `expected_amount` (this month only) |
+
+The month payload includes `expected_income`, `real_income`, `total_allocated` and `unallocated` (expected income − allocations).
 
 Amounts are sent and returned as strings with 2 decimals (`"1000.00"`).
 

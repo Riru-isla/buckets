@@ -6,6 +6,7 @@ RSpec.describe Household do
   it { is_expected.to have_many(:users).dependent(:restrict_with_error) }
   it { is_expected.to have_many(:months).dependent(:destroy) }
   it { is_expected.to have_many(:buckets).dependent(:destroy) }
+  it { is_expected.to have_many(:income_sources).dependent(:destroy) }
   it { is_expected.to validate_presence_of(:name) }
   it { is_expected.to validate_length_of(:name).is_at_most(100) }
 

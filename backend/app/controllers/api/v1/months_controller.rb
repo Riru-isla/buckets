@@ -4,7 +4,7 @@ module Api
       # GET /api/v1/months
       def index
         months = current_household.months.newest_first
-        render json: { months: months.map { |m| MonthSerializer.call(m, include_allocations: false) } }
+        render json: { months: months.map { |m| MonthSerializer.call(m, include_details: false) } }
       end
 
       # GET /api/v1/months/current

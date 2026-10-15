@@ -5,6 +5,7 @@ RSpec.describe Month do
 
   it { is_expected.to belong_to(:household) }
   it { is_expected.to have_many(:bucket_allocations).dependent(:destroy) }
+  it { is_expected.to have_many(:income_entries).dependent(:destroy) }
   it { is_expected.to define_enum_for(:status).with_values(open: 0, closed: 1) }
 
   describe "validations" do
@@ -32,6 +33,17 @@ RSpec.describe Month do
   end
 
   describe ".open_for!" do
+    it "snapshots active income sources' expected amounts, without real amounts" do
+      create(:income_source, household: household, name: "Job", expected_amount: "2000.00")
+      create(:income_source, household: household, name: "Gone").archive!
+      household.current_month.update!(status: :closed)
+
+      month = described_class.open_for!(household, Date.new(2030, 1, 1))
+
+      expect(month.income_entries.map { |e| [ e.income_source.name, e.expected_amount, e.real_amount ] })
+        .to contain_exactly([ "Job", 2000, nil ])
+    end
+
     it "snapshots active buckets' monthly amounts as allocations" do
       create(:bucket, household: household, name: "Savings", monthly_amount: "1000.00")
       create(:bucket, household: household, name: "Day to day", monthly_amount: "750.50")
@@ -72,5 +84,32 @@ RSpec.describe Month do
     create(:bucket, household: household, monthly_amount: "0.10")
     create(:bucket, household: household, monthly_amount: "0.20")
     expect(household.current_month.total_allocated).to eq(BigDecimal("0.30"))
+  end
+  describe "income totals" do
+    let(:month) { household.current_month }
+
+    before do
+      create(:income_source, household: household, name: "Job", expected_amount: "2000.00")
+      create(:income_source, household: household, name: "Freelance", expected_amount: "400.00")
+      create(:bucket, household: household, monthly_amount: "1500.00")
+      month.income_entries.joins(:income_source).find_by!(income_sources: { name: "Job" }).update!(real_amount: "2100.00")
+    end
+
+    it "sums expected income from all entries" do
+      expect(month.expected_income).to eq(2400)
+    end
+
+    it "sums real income only from received entries" do
+      expect(month.real_income).to eq(2100)
+    end
+
+    it "computes unallocated as expected income minus allocations" do
+      expect(month.unallocated).to eq(900)
+    end
+
+    it "goes negative when over-allocated" do
+      create(:bucket, household: household, monthly_amount: "1000.00")
+      expect(month.unallocated).to eq(-100)
+    end
   end
 end

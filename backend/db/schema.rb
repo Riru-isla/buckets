@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_14_121632) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_15_193603) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -46,6 +46,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_14_121632) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["invite_code"], name: "index_households_on_invite_code", unique: true
+  end
+
+  create_table "income_entries", force: :cascade do |t|
+    t.bigint "month_id", null: false
+    t.bigint "income_source_id", null: false
+    t.decimal "expected_amount", precision: 12, scale: 2, default: "0.0", null: false
+    t.decimal "real_amount", precision: 12, scale: 2
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["income_source_id"], name: "index_income_entries_on_income_source_id"
+    t.index ["month_id", "income_source_id"], name: "index_income_entries_on_month_id_and_income_source_id", unique: true
+    t.index ["month_id"], name: "index_income_entries_on_month_id"
+    t.check_constraint "expected_amount >= 0::numeric", name: "income_entries_expected_amount_non_negative"
+    t.check_constraint "real_amount >= 0::numeric", name: "income_entries_real_amount_non_negative"
+  end
+
+  create_table "income_sources", force: :cascade do |t|
+    t.bigint "household_id", null: false
+    t.string "name", null: false
+    t.decimal "expected_amount", precision: 12, scale: 2, default: "0.0", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "household_id, lower((name)::text)", name: "index_income_sources_unique_active_name", unique: true, where: "(archived_at IS NULL)"
+    t.index ["household_id"], name: "index_income_sources_on_household_id"
+    t.check_constraint "expected_amount >= 0::numeric", name: "income_sources_expected_amount_non_negative"
   end
 
   create_table "months", force: :cascade do |t|
@@ -88,6 +115,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_14_121632) do
   add_foreign_key "bucket_allocations", "buckets"
   add_foreign_key "bucket_allocations", "months"
   add_foreign_key "buckets", "households"
+  add_foreign_key "income_entries", "income_sources"
+  add_foreign_key "income_entries", "months"
+  add_foreign_key "income_sources", "households"
   add_foreign_key "months", "households"
   add_foreign_key "refresh_tokens", "users"
   add_foreign_key "users", "households"

@@ -8,6 +8,7 @@ RSpec.describe "/api/v1/months" do
   before do
     create(:bucket, household: household, name: "Savings", kind: :savings, monthly_amount: "1000.00")
     create(:bucket, household: household, name: "Day to day", monthly_amount: "1000.00")
+    create(:income_source, household: household, name: "Job", expected_amount: "2400.00")
   end
 
   describe "GET /current" do
@@ -18,8 +19,10 @@ RSpec.describe "/api/v1/months" do
 
       expect(json["month"]).to include(
         "id" => october.id, "year" => 2026, "month" => 10, "starts_on" => "2026-10-01",
-        "ends_on" => "2026-10-31", "status" => "open", "needs_closing" => false, "total_allocated" => "2000.00"
+        "ends_on" => "2026-10-31", "status" => "open", "needs_closing" => false, "total_allocated" => "2000.00",
+        "expected_income" => "2400.00", "real_income" => "0.00", "unallocated" => "400.00"
       )
+      expect(json.dig("month", "income_entries").sole).to include("income_source_name" => "Job", "real_amount" => nil)
       expect(json.dig("month", "allocations").map { it["bucket_name"] }).to eq([ "Savings", "Day to day" ])
       expect(json.dig("month", "allocations").first).to include("kind" => "savings", "amount" => "1000.00")
     end
@@ -41,6 +44,7 @@ RSpec.describe "/api/v1/months" do
 
       expect(json["months"].map { it["starts_on"] }).to eq(%w[2026-10-01 2026-09-01])
       expect(json["months"].first).not_to have_key("allocations")
+      expect(json["months"].first).not_to have_key("income_entries")
     end
   end
 

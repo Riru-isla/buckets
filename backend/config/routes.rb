@@ -22,8 +22,10 @@ Rails.application.routes.draw do
         get :current, on: :collection
         post :close, on: :member
         resources :allocations, only: :update, controller: :bucket_allocations
+        resources :income_entries, only: :update
       end
       resources :buckets, except: %i[new edit]
+      resources :income_sources, except: %i[new edit]
     end
   end
 end

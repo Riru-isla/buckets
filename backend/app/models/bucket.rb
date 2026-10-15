@@ -1,29 +1,17 @@
 # A monthly budget envelope, e.g. "Savings 1000", "Fixed expenses 1000", "Day to day 1000".
 # `monthly_amount` is the default; each month gets its own BucketAllocation snapshot.
 class Bucket < ApplicationRecord
-  MAX_AMOUNT = 10_000_000_000 # decimal(12,2)
+  include Archivable
 
-  belongs_to :household
+  MAX_AMOUNT = Archivable::MAX_AMOUNT
+
   has_many :bucket_allocations, dependent: :restrict_with_error
 
   enum :kind, { spending: 0, savings: 1 }, validate: true
 
-  scope :active, -> { where(archived_at: nil) }
-  scope :ordered, -> { order(:position, :id) }
-
-  validates :name, presence: true, length: { maximum: 50 }
-  validates :name, uniqueness: { scope: :household_id, case_sensitive: false, conditions: -> { active } },
-                   unless: :archived?
   validates :monthly_amount, numericality: { greater_than_or_equal_to: 0, less_than: MAX_AMOUNT }
 
-  normalizes :name, with: ->(name) { name.squish }
-
-  before_create :append_to_end
   after_create :allocate_in_current_month
-
-  def archived?
-    archived_at.present?
-  end
 
   # Buckets are never hard-deleted so past months keep their history.
   # Archiving removes the bucket from the current open month only.
@@ -50,10 +38,6 @@ class Bucket < ApplicationRecord
   end
 
   private
-
-  def append_to_end
-    self.position = (household.buckets.maximum(:position) || -1) + 1 if position.zero?
-  end
 
   def allocate_in_current_month
     # find_or_create: opening a month (legacy households) already snapshots this bucket.
