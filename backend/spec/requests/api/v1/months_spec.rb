@@ -22,6 +22,8 @@ RSpec.describe "/api/v1/months" do
         "ends_on" => "2026-10-31", "status" => "open", "needs_closing" => false, "total_allocated" => "2000.00",
         "expected_income" => "2400.00", "real_income" => "0.00", "unallocated" => "400.00"
       )
+      expect(json["month"]).to include("total_spent" => "0.00", "total_expected_expenses" => "0.00",
+                                       "left_to_spend" => "2000.00")
       expect(json.dig("month", "income_entries").sole).to include("income_source_name" => "Job", "real_amount" => nil)
       expect(json.dig("month", "allocations").map { it["bucket_name"] }).to eq([ "Savings", "Day to day" ])
       expect(json.dig("month", "allocations").first).to include("kind" => "savings", "amount" => "1000.00")
@@ -35,7 +37,25 @@ RSpec.describe "/api/v1/months" do
     end
   end
 
-  describe "GET /" do
+describe "bucket figures" do
+  it "shows spent, expected, remaining and free per bucket" do
+    day_to_day = household.buckets.find_by!(name: "Day to day")
+    create(:expense, household: household, bucket: day_to_day, amount: "300.00")
+    create(:expense, :expected, household: household, bucket: day_to_day, amount: "800.00")
+
+    get "/api/v1/months/current", headers: auth_headers(user)
+
+    allocation = json.dig("month", "allocations").find { it["bucket_name"] == "Day to day" }
+    expect(allocation).to include("amount" => "1000.00", "spent" => "300.00", "expected" => "800.00",
+                                  "remaining" => "700.00", "free" => "-100.00")
+    savings = json.dig("month", "allocations").find { it["bucket_name"] == "Savings" }
+    expect(savings).to include("spent" => "0.00", "expected" => "0.00", "free" => "1000.00")
+    expect(json["month"]).to include("total_spent" => "300.00", "total_expected_expenses" => "800.00",
+                                     "left_to_spend" => "1700.00")
+  end
+end
+
+describe "GET /" do
     it "lists the household's months newest first, without allocations" do
       create(:month, household: household, starts_on: Date.new(2026, 9, 1))
       create(:month, household: create(:household), starts_on: Date.new(2026, 8, 1))

@@ -54,8 +54,17 @@ Auth is JWT-based so web and a future iOS app share it:
 | GET/PATCH | `/api/v1/income_sources/:id` | ✓ | also `position`; `apply_to_current_month` (default true) |
 | DELETE | `/api/v1/income_sources/:id` | ✓ | archives; keeps this month's entry if money was already received |
 | PATCH | `/api/v1/months/:month_id/income_entries/:id` | ✓ | `real_amount` (null = not received yet), `expected_amount` (this month only) |
+| GET/POST | `/api/v1/categories` | ✓ | households start with a default set; one category per expense |
+| PATCH/DELETE | `/api/v1/categories/:id` | ✓ | rename/reorder; delete archives |
+| GET | `/api/v1/tags` | ✓ | tag names, most used first |
+| GET | `/api/v1/expenses` | ✓ | open month by default; filters `month_id, bucket_id, category_id, status, tag` |
+| POST | `/api/v1/expenses` | ✓ | `bucket_id, category_id, description, amount, status (confirmed\|expected), spent_on, note, tags[], repeats_monthly` |
+| GET/PATCH/DELETE | `/api/v1/expenses/:id` | ✓ | only while the month is open |
+| POST | `/api/v1/expenses/:id/confirm` | ✓ | mark an expected expense as paid (`amount`, `spent_on` optional) |
+| GET | `/api/v1/expenses/suggestion?description=` | ✓ | bucket/category/tags used last time for that description |
+| GET/PATCH/DELETE | `/api/v1/recurring_expenses(/:id)` | ✓ | monthly repeats; each new month gets an *expected* copy; delete stops repeating |
 
-The month payload includes `expected_income`, `real_income`, `total_allocated` and `unallocated` (expected income − allocations).
+The month payload includes `expected_income`, `real_income`, `total_allocated` and `unallocated` (expected income − allocations), plus `total_spent`, `total_expected_expenses` and `left_to_spend`. Each allocation has `spent`, `expected`, `remaining` and `free` (remaining minus still-expected expenses).
 
 Amounts are sent and returned as strings with 2 decimals (`"1000.00"`).
 

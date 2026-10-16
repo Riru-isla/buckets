@@ -12,7 +12,8 @@ RSpec.describe "PATCH /api/v1/months/:month_id/allocations/:id" do
                                                                      headers: auth_headers(user), as: :json
 
     expect(response).to have_http_status(:ok)
-    expect(json["allocation"]).to include("amount" => "800.00", "bucket_name" => bucket.name)
+    expect(json["allocation"]).to include("amount" => "800.00", "bucket_name" => bucket.name,
+                                          "spent" => "0.00", "remaining" => "800.00")
     expect(json.dig("month", "total_allocated")).to eq("800.00")
     expect(bucket.reload.monthly_amount).to eq(1000)
   end

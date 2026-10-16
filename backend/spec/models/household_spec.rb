@@ -7,6 +7,23 @@ RSpec.describe Household do
   it { is_expected.to have_many(:months).dependent(:destroy) }
   it { is_expected.to have_many(:buckets).dependent(:destroy) }
   it { is_expected.to have_many(:income_sources).dependent(:destroy) }
+  it { is_expected.to have_many(:categories).dependent(:destroy) }
+  it { is_expected.to have_many(:tags).dependent(:destroy) }
+  it { is_expected.to have_many(:expenses).dependent(:delete_all) }
+  it { is_expected.to have_many(:recurring_expenses).dependent(:destroy) }
+
+  it "can be destroyed with all its data, including closed months with expenses" do
+    bucket = create(:bucket, household: household)
+    expense = create(:expense, household: household, bucket: bucket, tag_names: %w[a])
+    create(:recurring_expense, household: household, bucket: bucket)
+    expense.month.update!(status: :closed)
+
+    expect { household.destroy! }.to change(Expense, :count).by(-1).and change(Tag, :count).by(-1)
+  end
+
+  it "gets the default categories on creation" do
+    expect(household.categories.count).to eq(Category::DEFAULTS.size)
+  end
   it { is_expected.to validate_presence_of(:name) }
   it { is_expected.to validate_length_of(:name).is_at_most(100) }
 

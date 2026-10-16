@@ -4,15 +4,21 @@ class Household < ApplicationRecord
   INVITE_CODE_ALPHABET = ("A".."Z").to_a + ("2".."9").to_a - %w[O I]
 
   has_many :users, dependent: :restrict_with_error
+  # Expenses go first: buckets and categories refuse to be destroyed while used.
+  # delete_all skips the closed-month guard (expense_tags cascade in the DB).
+  has_many :expenses, dependent: :delete_all
+  has_many :recurring_expenses, dependent: :destroy
   has_many :months, dependent: :destroy
   has_many :buckets, dependent: :destroy
   has_many :income_sources, dependent: :destroy
+  has_many :categories, dependent: :destroy
+  has_many :tags, dependent: :destroy
 
   validates :name, presence: true, length: { maximum: 100 }
   validates :invite_code, presence: true, uniqueness: true
 
   before_validation :assign_invite_code, on: :create
-  after_create :open_first_month
+  after_create :create_default_categories, :open_first_month
 
   def self.normalize_invite_code(code)
     code.to_s.strip.upcase
@@ -46,6 +52,10 @@ class Household < ApplicationRecord
       self.invite_code = Array.new(INVITE_CODE_LENGTH) { INVITE_CODE_ALPHABET.sample(random: SecureRandom) }.join
       break unless Household.exists?(invite_code: invite_code)
     end
+  end
+
+  def create_default_categories
+    Category.create_defaults_for!(self)
   end
 
   def open_first_month

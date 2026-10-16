@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_15_193603) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_16_161445) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -38,6 +38,53 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_193603) do
     t.index "household_id, lower((name)::text)", name: "index_buckets_unique_active_name", unique: true, where: "(archived_at IS NULL)"
     t.index ["household_id"], name: "index_buckets_on_household_id"
     t.check_constraint "monthly_amount >= 0::numeric", name: "buckets_monthly_amount_non_negative"
+  end
+
+  create_table "categories", force: :cascade do |t|
+    t.bigint "household_id", null: false
+    t.string "name", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "household_id, lower((name)::text)", name: "index_categories_unique_active_name", unique: true, where: "(archived_at IS NULL)"
+    t.index ["household_id"], name: "index_categories_on_household_id"
+  end
+
+  create_table "expense_tags", force: :cascade do |t|
+    t.bigint "expense_id", null: false
+    t.bigint "tag_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["expense_id", "tag_id"], name: "index_expense_tags_on_expense_id_and_tag_id", unique: true
+    t.index ["expense_id"], name: "index_expense_tags_on_expense_id"
+    t.index ["tag_id"], name: "index_expense_tags_on_tag_id"
+  end
+
+  create_table "expenses", force: :cascade do |t|
+    t.bigint "household_id", null: false
+    t.bigint "month_id", null: false
+    t.bigint "bucket_id", null: false
+    t.bigint "category_id", null: false
+    t.bigint "recurring_expense_id"
+    t.bigint "created_by_id"
+    t.string "description", null: false
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.integer "status", default: 1, null: false
+    t.date "spent_on"
+    t.text "note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "household_id, lower((description)::text)", name: "index_expenses_on_household_description"
+    t.index ["bucket_id"], name: "index_expenses_on_bucket_id"
+    t.index ["category_id"], name: "index_expenses_on_category_id"
+    t.index ["created_by_id"], name: "index_expenses_on_created_by_id"
+    t.index ["household_id"], name: "index_expenses_on_household_id"
+    t.index ["month_id", "bucket_id", "status"], name: "index_expenses_on_month_id_and_bucket_id_and_status"
+    t.index ["month_id"], name: "index_expenses_on_month_id"
+    t.index ["recurring_expense_id"], name: "index_expenses_on_recurring_expense_id"
+    t.check_constraint "amount > 0::numeric", name: "expenses_amount_positive"
+    t.check_constraint "status = 0 OR spent_on IS NOT NULL", name: "expenses_confirmed_have_date"
   end
 
   create_table "households", force: :cascade do |t|
@@ -88,6 +135,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_193603) do
     t.check_constraint "EXTRACT(day FROM starts_on) = 1::numeric", name: "months_starts_on_first_day"
   end
 
+  create_table "recurring_expenses", force: :cascade do |t|
+    t.bigint "household_id", null: false
+    t.bigint "bucket_id", null: false
+    t.bigint "category_id", null: false
+    t.string "description", null: false
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.string "tag_names", default: [], null: false, array: true
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bucket_id"], name: "index_recurring_expenses_on_bucket_id"
+    t.index ["category_id"], name: "index_recurring_expenses_on_category_id"
+    t.index ["household_id"], name: "index_recurring_expenses_on_household_id"
+    t.check_constraint "amount > 0::numeric", name: "recurring_expenses_amount_positive"
+  end
+
   create_table "refresh_tokens", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "token_digest", null: false
@@ -97,6 +160,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_193603) do
     t.datetime "updated_at", null: false
     t.index ["token_digest"], name: "index_refresh_tokens_on_token_digest", unique: true
     t.index ["user_id"], name: "index_refresh_tokens_on_user_id"
+  end
+
+  create_table "tags", force: :cascade do |t|
+    t.bigint "household_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["household_id", "name"], name: "index_tags_on_household_id_and_name", unique: true
+    t.index ["household_id"], name: "index_tags_on_household_id"
   end
 
   create_table "users", force: :cascade do |t|
@@ -115,10 +187,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_193603) do
   add_foreign_key "bucket_allocations", "buckets"
   add_foreign_key "bucket_allocations", "months"
   add_foreign_key "buckets", "households"
+  add_foreign_key "categories", "households"
+  add_foreign_key "expense_tags", "expenses", on_delete: :cascade
+  add_foreign_key "expense_tags", "tags"
+  add_foreign_key "expenses", "buckets"
+  add_foreign_key "expenses", "categories"
+  add_foreign_key "expenses", "households"
+  add_foreign_key "expenses", "months"
+  add_foreign_key "expenses", "recurring_expenses"
+  add_foreign_key "expenses", "users", column: "created_by_id"
   add_foreign_key "income_entries", "income_sources"
   add_foreign_key "income_entries", "months"
   add_foreign_key "income_sources", "households"
   add_foreign_key "months", "households"
+  add_foreign_key "recurring_expenses", "buckets"
+  add_foreign_key "recurring_expenses", "categories"
+  add_foreign_key "recurring_expenses", "households"
   add_foreign_key "refresh_tokens", "users"
+  add_foreign_key "tags", "households"
   add_foreign_key "users", "households"
 end

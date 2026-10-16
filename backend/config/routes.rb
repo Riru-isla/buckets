@@ -26,6 +26,13 @@ Rails.application.routes.draw do
       end
       resources :buckets, except: %i[new edit]
       resources :income_sources, except: %i[new edit]
+      resources :categories, only: %i[index create update destroy]
+      resources :tags, only: :index
+      resources :expenses, except: %i[new edit] do
+        get :suggestion, on: :collection
+        post :confirm, on: :member
+      end
+      resources :recurring_expenses, only: %i[index update destroy]
     end
   end
 end

@@ -116,6 +116,17 @@ RSpec.describe "/api/v1/buckets" do
       expect(household.current_month.bucket_allocations.where(bucket: bucket)).to be_empty
     end
 
+    it "refuses while the bucket has expenses this month" do
+      bucket = create(:bucket, household: household)
+      create(:expense, household: household, bucket: bucket)
+
+      delete "/api/v1/buckets/#{bucket.id}", headers: headers
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json.dig("error", "message")).to include("has expenses this month")
+      expect(bucket.reload).not_to be_archived
+    end
+
     it "returns 404 for another household's bucket" do
       foreign = create(:bucket)
       delete "/api/v1/buckets/#{foreign.id}", headers: headers

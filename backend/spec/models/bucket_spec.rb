@@ -9,6 +9,8 @@ RSpec.describe Bucket do
 
     it { is_expected.to belong_to(:household) }
     it { is_expected.to have_many(:bucket_allocations).dependent(:restrict_with_error) }
+    it { is_expected.to have_many(:expenses).dependent(:restrict_with_error) }
+    it { is_expected.to have_many(:recurring_expenses).dependent(:restrict_with_error) }
     it { is_expected.to define_enum_for(:kind).with_values(spending: 0, savings: 1) }
     it { is_expected.to validate_presence_of(:name) }
     it { is_expected.to validate_length_of(:name).is_at_most(50) }
@@ -100,6 +102,18 @@ RSpec.describe Bucket do
 
   describe "#archive!" do
     let!(:bucket) { create(:bucket, household: household) }
+
+    it "refuses while the current month has expenses in it" do
+      create(:expense, household: household, bucket: bucket)
+      expect { bucket.archive! }.to raise_error(ActiveRecord::RecordInvalid, /has expenses this month/)
+      expect(bucket.reload).not_to be_archived
+    end
+
+    it "stops its recurring expenses" do
+      recurring = create(:recurring_expense, household: household, bucket: bucket)
+      bucket.archive!
+      expect(recurring.reload).not_to be_active
+    end
 
     it "soft-deletes and removes it from the current month only" do
       past = create(:month, household: household, starts_on: current_month.starts_on.prev_month)

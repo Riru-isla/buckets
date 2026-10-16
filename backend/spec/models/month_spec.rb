@@ -6,6 +6,7 @@ RSpec.describe Month do
   it { is_expected.to belong_to(:household) }
   it { is_expected.to have_many(:bucket_allocations).dependent(:destroy) }
   it { is_expected.to have_many(:income_entries).dependent(:destroy) }
+  it { is_expected.to have_many(:expenses).dependent(:delete_all) }
   it { is_expected.to define_enum_for(:status).with_values(open: 0, closed: 1) }
 
   describe "validations" do
@@ -42,6 +43,20 @@ RSpec.describe Month do
 
       expect(month.income_entries.map { |e| [ e.income_source.name, e.expected_amount, e.real_amount ] })
         .to contain_exactly([ "Job", 2000, nil ])
+    end
+
+    it "adds an expected copy of each active recurring expense in an active bucket" do
+      netflix = create(:recurring_expense, household: household, description: "Netflix")
+      create(:recurring_expense, household: household, description: "Old gym").stop!
+      removed_bucket = create(:bucket, household: household)
+      create(:recurring_expense, household: household, bucket: removed_bucket, description: "Orphan")
+      removed_bucket.update_column(:archived_at, Time.current)
+      household.current_month.update!(status: :closed)
+
+      month = described_class.open_for!(household, Date.new(2030, 1, 1))
+
+      expect(month.expenses.map { [ it.description, it.status, it.recurring_expense ] })
+        .to eq([ [ "Netflix", "expected", netflix ] ])
     end
 
     it "snapshots active buckets' monthly amounts as allocations" do
@@ -110,6 +125,25 @@ RSpec.describe Month do
     it "goes negative when over-allocated" do
       create(:bucket, household: household, monthly_amount: "1000.00")
       expect(month.unallocated).to eq(-100)
+    end
+  end
+  describe "expense totals" do
+    let(:month) { household.current_month }
+    let(:bucket) { create(:bucket, household: household, monthly_amount: "1000.00") }
+
+    before do
+      create(:expense, household: household, bucket: bucket, amount: "40.50")
+      create(:expense, household: household, bucket: bucket, amount: "9.50")
+      create(:expense, :expected, household: household, bucket: bucket, amount: "10.00")
+    end
+
+    it "separates confirmed spending from expected expenses" do
+      expect(month.total_spent).to eq(50)
+      expect(month.total_expected_expenses).to eq(10)
+    end
+
+    it "computes what is left in the buckets after confirmed spending" do
+      expect(month.left_to_spend).to eq(950)
     end
   end
 end

@@ -6,6 +6,8 @@ class Bucket < ApplicationRecord
   MAX_AMOUNT = Archivable::MAX_AMOUNT
 
   has_many :bucket_allocations, dependent: :restrict_with_error
+  has_many :expenses, dependent: :restrict_with_error
+  has_many :recurring_expenses, dependent: :restrict_with_error
 
   enum :kind, { spending: 0, savings: 1 }, validate: true
 
@@ -14,11 +16,19 @@ class Bucket < ApplicationRecord
   after_create :allocate_in_current_month
 
   # Buckets are never hard-deleted so past months keep their history.
-  # Archiving removes the bucket from the current open month only.
+  # Archiving removes the bucket from the current open month and stops its
+  # recurring expenses. Not allowed while this month has expenses in it.
   def archive!
+    month = household.current_month!
+    if month.expenses.exists?(bucket: self)
+      errors.add(:base, "This bucket has expenses this month. Move or delete them first.")
+      raise ActiveRecord::RecordInvalid, self
+    end
+
     transaction do
       update!(archived_at: Time.current)
-      household.current_month!.bucket_allocations.where(bucket: self).destroy_all
+      month.bucket_allocations.where(bucket: self).destroy_all
+      recurring_expenses.active.find_each(&:stop!)
     end
   end
 
