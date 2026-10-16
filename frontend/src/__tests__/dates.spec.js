@@ -11,3 +11,16 @@ describe('dates', () => {
     expect(nextMonthName({ year: 2026, month: 12 })).toBe('January')
   })
 })
+
+describe('shortDate and todayISO', async () => {
+  const { shortDate, todayISO } = await import('@/utils/dates')
+
+  it('formats ISO dates as day and short month', () => {
+    expect(shortDate('2026-10-03')).toBe('3 Oct')
+  })
+
+  it("returns today's local date for date inputs", () => {
+    expect(todayISO(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05')
+    expect(todayISO()).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+})

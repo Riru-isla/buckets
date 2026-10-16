@@ -4,6 +4,7 @@ import { useBudgetStore } from '@/stores/budget'
 import { useAction } from '@/composables/useAction'
 import { monthLabel, nextMonthName } from '@/utils/dates'
 import BucketList from '@/components/BucketList.vue'
+import CategoryList from '@/components/CategoryList.vue'
 import CloseMonth from '@/components/CloseMonth.vue'
 import IncomeList from '@/components/IncomeList.vue'
 import MonthSummary from '@/components/MonthSummary.vue'
@@ -21,7 +22,7 @@ const month = computed(() => budget.month)
     <p v-if="error" class="form-error" role="alert">Couldn't load this month: {{ error }}</p>
     <template v-else-if="month">
       <header class="page-header">
-        <p class="eyebrow">This month</p>
+        <p class="eyebrow">Plan</p>
         <h1>{{ monthLabel(month) }}</h1>
       </header>
 
@@ -32,6 +33,7 @@ const month = computed(() => budget.month)
       <MonthSummary :month="month" />
       <IncomeList :month="month" />
       <BucketList :month="month" />
+      <CategoryList />
       <CloseMonth :month="month" />
     </template>
     <p v-else class="muted">Loading…</p>

@@ -1,8 +1,13 @@
 <script setup>
-import { RouterLink, RouterView } from 'vue-router'
+import { computed } from 'vue'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const route = useRoute()
+
+// The quick-add button is everywhere except on the expense form itself.
+const showQuickAdd = computed(() => auth.isAuthenticated && !route.path.startsWith('/expenses'))
 </script>
 
 <template>
@@ -10,8 +15,10 @@ const auth = useAuthStore()
     <RouterLink to="/" class="brand">Buckets</RouterLink>
     <div class="nav-links">
       <RouterLink to="/">This month</RouterLink>
+      <RouterLink to="/plan">Plan</RouterLink>
       <RouterLink to="/settings">Settings</RouterLink>
     </div>
   </nav>
   <RouterView />
+  <RouterLink v-if="showQuickAdd" to="/expenses/new" class="fab">+ Expense</RouterLink>
 </template>

@@ -1,6 +1,57 @@
 import { createTestingPinia } from '@pinia/testing'
 import { vi } from 'vitest'
 
+// Bucket allocation as returned by the API; remaining/free derived from the inputs
+// with plain decimal strings to keep fixtures readable.
+export const allocation = ({
+  spent = '0.00',
+  expected = '0.00',
+  amount = '1000.00',
+  ...rest
+} = {}) => {
+  const cents = (value) => Math.round(Number(value) * 100)
+  const asAmount = (c) => (c / 100).toFixed(2)
+  const remaining = cents(amount) - cents(spent)
+  return {
+    id: 31,
+    month_id: 7,
+    bucket_id: 41,
+    bucket_name: 'Savings',
+    kind: 'spending',
+    amount,
+    spent,
+    expected,
+    remaining: asAmount(remaining),
+    free: asAmount(remaining - cents(expected)),
+    ...rest,
+  }
+}
+
+export const sampleExpense = (overrides = {}) => ({
+  id: 51,
+  month_id: 7,
+  bucket_id: 42,
+  bucket_name: 'Day to day',
+  category_id: 61,
+  category_name: 'Groceries',
+  description: 'Mercadona',
+  amount: '40.50',
+  status: 'confirmed',
+  spent_on: '2026-10-16',
+  note: null,
+  tags: [],
+  recurring_expense_id: null,
+  repeats_monthly: false,
+  created_by: 'Alex',
+  ...overrides,
+})
+
+export const sampleCategories = () => [
+  { id: 61, name: 'Groceries', position: 1, archived: false },
+  { id: 62, name: 'Hobbies', position: 2, archived: false },
+  { id: 63, name: 'Other', position: 3, archived: false },
+]
+
 export const sampleMonth = (overrides = {}) => ({
   id: 7,
   year: 2026,
@@ -13,6 +64,9 @@ export const sampleMonth = (overrides = {}) => ({
   real_income: '0.00',
   total_allocated: '2000.00',
   unallocated: '1000.00',
+  total_spent: '250.00',
+  total_expected_expenses: '10.00',
+  left_to_spend: '1750.00',
   income_entries: [
     {
       id: 11,

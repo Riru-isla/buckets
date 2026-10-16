@@ -13,3 +13,21 @@ export function monthLabel({ year, month }) {
 export function nextMonthName({ year, month }) {
   return monthNameFormatter.format(Date.UTC(year, month, 1))
 }
+
+const shortFormatter = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+})
+
+// "2026-10-16" -> "16 Oct"
+export function shortDate(iso) {
+  const [year, month, day] = iso.split('-').map(Number)
+  return shortFormatter.format(Date.UTC(year, month - 1, day))
+}
+
+// Today in the user's local time as "YYYY-MM-DD" (what <input type="date"> uses).
+export function todayISO(now = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}

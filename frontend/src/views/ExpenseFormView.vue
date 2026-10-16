@@ -1,0 +1,215 @@
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useBudgetStore } from '@/stores/budget'
+import { useCatalogStore } from '@/stores/catalog'
+import { useExpensesStore } from '@/stores/expenses'
+import { useAction } from '@/composables/useAction'
+import { todayISO } from '@/utils/dates'
+import { parseAmount } from '@/utils/money'
+import { lastBucket, rememberBucket } from '@/utils/preferences'
+import ConfirmButton from '@/components/ConfirmButton.vue'
+import TagInput from '@/components/TagInput.vue'
+
+const route = useRoute()
+const router = useRouter()
+const budget = useBudgetStore()
+const catalog = useCatalogStore()
+const expenses = useExpensesStore()
+const { busy, error, run } = useAction()
+
+const expenseId = computed(() => (route.params.id ? Number(route.params.id) : null))
+const loaded = ref(false)
+const loadFailed = ref(false)
+const original = ref(null)
+// Fields the user picked themselves are never overwritten by suggestions.
+const touched = reactive({ bucket: false, category: false })
+const form = reactive({
+  amount: '',
+  description: '',
+  bucket_id: null,
+  category_id: null,
+  tags: [],
+  paid: true,
+  spent_on: todayISO(),
+  repeats_monthly: false,
+  note: '',
+})
+
+// Only read once the month has loaded (form or defaults).
+const buckets = computed(() => budget.month.allocations)
+const bucketIds = computed(() => buckets.value.map((a) => a.bucket_id))
+
+onMounted(async () => {
+  loadFailed.value = !(await run(async () => {
+    await Promise.all([budget.loadCurrentMonth(), catalog.loadCategories(), catalog.loadTags()])
+    if (expenseId.value) fillFrom(await expenses.fetch(expenseId.value))
+    else setDefaults()
+  }))
+  loaded.value = true
+})
+
+function fillFrom(expense) {
+  original.value = expense
+  Object.assign(form, {
+    amount: expense.amount,
+    description: expense.description,
+    bucket_id: expense.bucket_id,
+    category_id: expense.category_id,
+    tags: [...expense.tags],
+    paid: expense.status === 'confirmed',
+    spent_on: expense.spent_on ?? todayISO(),
+    note: expense.note ?? '',
+  })
+}
+
+function setDefaults() {
+  const preferred = [Number(route.query.bucket), lastBucket()]
+  form.bucket_id =
+    preferred.find((id) => bucketIds.value.includes(id)) ?? bucketIds.value[0] ?? null
+  const other = catalog.categories.find((c) => c.name === 'Other') ?? catalog.categories[0]
+  form.category_id = other?.id ?? null
+}
+
+// "Mercadona" again? Reuse the bucket, category and tags from last time.
+async function suggest() {
+  const description = form.description.trim()
+  if (expenseId.value || !description) return
+  const suggestion = await expenses.suggestion(description).catch(() => null)
+  if (!suggestion) return
+  if (!touched.bucket && bucketIds.value.includes(suggestion.bucket_id))
+    form.bucket_id = suggestion.bucket_id
+  if (!touched.category && catalog.categories.some((c) => c.id === suggestion.category_id)) {
+    form.category_id = suggestion.category_id
+  }
+  if (form.tags.length === 0) form.tags = [...suggestion.tags]
+}
+
+async function submit() {
+  const amount = parseAmount(form.amount)
+  if (amount === null || Number(amount) === 0) {
+    error.value = 'Enter the amount, e.g. 12,50'
+    return
+  }
+  if (!form.description.trim()) {
+    error.value = 'What was it for?'
+    return
+  }
+  const payload = {
+    amount,
+    description: form.description.trim(),
+    bucket_id: form.bucket_id,
+    category_id: form.category_id,
+    tags: form.tags,
+    note: form.note.trim() || null,
+    status: form.paid ? 'confirmed' : 'expected',
+    spent_on: form.paid ? form.spent_on : null,
+  }
+  const saved = await run(async () => {
+    if (expenseId.value) {
+      await expenses.update(expenseId.value, payload)
+    } else {
+      await expenses.create({ ...payload, repeats_monthly: form.repeats_monthly })
+      rememberBucket(form.bucket_id)
+    }
+  })
+  if (saved) router.push(`/buckets/${form.bucket_id}`)
+}
+
+async function remove() {
+  if (await run(() => expenses.remove(expenseId.value)))
+    router.push(`/buckets/${original.value.bucket_id}`)
+}
+</script>
+
+<template>
+  <main class="page">
+    <RouterLink to="/" class="back">← This month</RouterLink>
+    <h1>{{ expenseId ? 'Edit expense' : 'New expense' }}</h1>
+
+    <p v-if="!loaded" class="muted">Loading…</p>
+    <p v-else-if="loadFailed" class="form-error" role="alert">
+      Couldn't load the form: {{ error }}
+    </p>
+    <p v-else-if="buckets.length === 0" class="card muted">
+      You need a bucket first. <RouterLink to="/plan">Set up your buckets</RouterLink>.
+    </p>
+    <form v-else class="card stack" @submit.prevent="submit">
+      <label>
+        Amount
+        <input
+          v-model="form.amount"
+          class="big-input"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="0,00"
+          :autofocus="!expenseId"
+        />
+      </label>
+      <label>
+        What was it?
+        <input
+          v-model="form.description"
+          maxlength="100"
+          placeholder="e.g. Mercadona"
+          @change="suggest"
+        />
+      </label>
+      <label>
+        Bucket
+        <select v-model="form.bucket_id" @change="touched.bucket = true">
+          <option
+            v-for="allocation in buckets"
+            :key="allocation.bucket_id"
+            :value="allocation.bucket_id"
+          >
+            {{ allocation.bucket_name }}
+          </option>
+        </select>
+      </label>
+      <label>
+        Category
+        <select v-model="form.category_id" @change="touched.category = true">
+          <option v-for="category in catalog.categories" :key="category.id" :value="category.id">
+            {{ category.name }}
+          </option>
+        </select>
+      </label>
+      <div class="field">
+        <span class="field-label">Tags</span>
+        <TagInput v-model="form.tags" :suggestions="catalog.tags" />
+      </div>
+
+      <label class="inline">
+        <input v-model="form.paid" type="checkbox" />
+        Already paid
+      </label>
+      <label v-if="form.paid">
+        Date
+        <input v-model="form.spent_on" type="date" required />
+      </label>
+      <p v-else class="muted">It will show as expected in the bucket until you mark it as paid.</p>
+
+      <label v-if="!expenseId" class="inline">
+        <input v-model="form.repeats_monthly" type="checkbox" />
+        Repeats every month
+      </label>
+      <p v-else-if="original.repeats_monthly" class="muted">This expense repeats every month.</p>
+
+      <label>
+        Note <span class="muted">(optional)</span>
+        <textarea v-model="form.note" rows="2" maxlength="500"></textarea>
+      </label>
+
+      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+      <button type="submit" :disabled="busy">{{ expenseId ? 'Save' : 'Add expense' }}</button>
+      <ConfirmButton
+        v-if="expenseId"
+        label="Delete expense"
+        prompt="Delete this expense?"
+        confirm-label="Delete"
+        @confirm="remove"
+      />
+    </form>
+  </main>
+</template>

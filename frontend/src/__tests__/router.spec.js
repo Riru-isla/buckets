@@ -27,7 +27,7 @@ describe('router', () => {
 
     it('keeps logged-in users away from login/register', async () => {
       auth.user = sampleUser()
-      expect(await authGuard({ meta: { guestOnly: true } })).toEqual({ name: 'dashboard' })
+      expect(await authGuard({ meta: { guestOnly: true } })).toEqual({ name: 'home' })
     })
 
     it('lets everything else through', async () => {
