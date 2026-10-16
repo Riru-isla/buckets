@@ -4,6 +4,7 @@ module BucketSerializer
       id: bucket.id,
       name: bucket.name,
       kind: bucket.kind,
+      color: bucket.color,
       monthly_amount: Money.format(bucket.monthly_amount),
       position: bucket.position,
       archived: bucket.archived?

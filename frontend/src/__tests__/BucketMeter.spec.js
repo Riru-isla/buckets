@@ -28,7 +28,7 @@ describe('BucketMeter', () => {
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toBe('/buckets/42')
     expect(wrapper.get('.meter-text').text()).toBe('750,00 € left · 150,00 € still expected')
     expect(widths(wrapper)).toEqual(['width: 25%;', 'width: 15%;'])
-    expect(wrapper.classes()).toContain('ok')
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['ok', 'bucket-teal']))
     expect(wrapper.get('[role="meter"]').attributes()).toMatchObject({
       'aria-valuenow': '250',
       'aria-valuemax': '1000',

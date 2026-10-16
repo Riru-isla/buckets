@@ -26,7 +26,8 @@ RSpec.describe "/api/v1/months" do
                                        "left_to_spend" => "2000.00")
       expect(json.dig("month", "income_entries").sole).to include("income_source_name" => "Job", "real_amount" => nil)
       expect(json.dig("month", "allocations").map { it["bucket_name"] }).to eq([ "Savings", "Day to day" ])
-      expect(json.dig("month", "allocations").first).to include("kind" => "savings", "amount" => "1000.00")
+      expect(json.dig("month", "allocations").first).to include("kind" => "savings", "amount" => "1000.00",
+                                                                  "bucket_color" => "teal")
     end
 
     it "flags the month for closing once the calendar moves on" do

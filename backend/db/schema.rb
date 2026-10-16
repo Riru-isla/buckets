@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_16_161445) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_16_184849) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -35,6 +35,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_16_161445) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "color", null: false
     t.index "household_id, lower((name)::text)", name: "index_buckets_unique_active_name", unique: true, where: "(archived_at IS NULL)"
     t.index ["household_id"], name: "index_buckets_on_household_id"
     t.check_constraint "monthly_amount >= 0::numeric", name: "buckets_monthly_amount_non_negative"

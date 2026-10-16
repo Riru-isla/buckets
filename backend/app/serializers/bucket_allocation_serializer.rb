@@ -11,6 +11,7 @@ module BucketAllocationSerializer
       bucket_id: allocation.bucket_id,
       bucket_name: allocation.bucket.name,
       kind: allocation.bucket.kind,
+      bucket_color: allocation.bucket.color,
       amount: Money.format(allocation.amount),
       spent: Money.format(spent),
       expected: Money.format(expected),

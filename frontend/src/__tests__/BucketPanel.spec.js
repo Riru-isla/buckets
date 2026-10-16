@@ -24,6 +24,7 @@ describe('BucketPanel', () => {
     const wrapper = mountPanel({ allocation: dayToDay })
 
     expect(wrapper.attributes('aria-label')).toBe('Day to day')
+    expect(wrapper.classes()).toContain('bucket-teal')
     expect(wrapper.find('.meter-card').exists()).toBe(true)
     expect(wrapper.get('.panel-stats').text()).toBe(
       'Spent250,00 €Expected10,00 €Free after expected740,00 €',

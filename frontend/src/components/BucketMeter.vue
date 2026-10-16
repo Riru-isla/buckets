@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
+import { bucketClass } from '@/utils/colors'
 import { isNegative, isZero, percentage } from '@/utils/money'
 import MoneyText from './MoneyText.vue'
 
@@ -30,7 +31,7 @@ const overBy = computed(() => props.allocation.remaining.replace('-', ''))
     :is="link ? RouterLink : 'div'"
     :to="link ? `/buckets/${allocation.bucket_id}` : undefined"
     class="meter-card"
-    :class="state"
+    :class="[state, bucketClass(allocation.bucket_color)]"
   >
     <div class="meter-head">
       <span class="row-name">

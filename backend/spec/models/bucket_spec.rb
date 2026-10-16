@@ -46,6 +46,33 @@ RSpec.describe Bucket do
     end
   end
 
+  describe "color" do
+    it "gets the first color not used by an active bucket" do
+      first = create(:bucket, household: household)
+      second = create(:bucket, household: household)
+      first.archive!
+      third = create(:bucket, household: household)
+
+      expect([ first.color, second.color, third.color ]).to eq(%w[teal blue teal])
+    end
+
+    it "cycles through the palette once every color is taken" do
+      buckets = Array.new(Bucket::COLORS.size + 1) { create(:bucket, household: household) }
+      expect(buckets.map(&:color)).to eq(Bucket::COLORS + [ "teal" ])
+    end
+
+    it "keeps an explicit color and only accepts palette colors" do
+      expect(create(:bucket, household: household, color: "pink").color).to eq("pink")
+      expect(build(:bucket, household: household, color: "red")).not_to be_valid
+    end
+
+    it "does not crash without a household" do
+      bucket = described_class.new(name: "Orphan")
+      expect(bucket).not_to be_valid
+      expect(bucket.color).to be_nil
+    end
+  end
+
   describe "creation" do
     it "is allocated in the current open month with its monthly amount" do
       bucket = create(:bucket, household: household, monthly_amount: "1000.00")

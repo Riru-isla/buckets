@@ -28,6 +28,7 @@ describe('BucketView', () => {
     expect(budget.loadCurrentMonth).toHaveBeenCalled()
     expect(expenses.load).toHaveBeenCalledWith({ bucket_id: 42 })
     expect(wrapper.get('h1').text()).toBe('Day to day')
+    expect(wrapper.get('h1').classes()).toContain('bucket-violet')
     expect(wrapper.find('.meter-card').exists()).toBe(true)
     const targets = wrapper.findAllComponents(RouterLinkStub).map((l) => l.props('to'))
     expect(targets).toContain('/expenses/new?bucket=42')

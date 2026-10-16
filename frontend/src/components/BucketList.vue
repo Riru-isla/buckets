@@ -2,7 +2,9 @@
 import { ref } from 'vue'
 import { useBudgetStore } from '@/stores/budget'
 import { useAction } from '@/composables/useAction'
+import { bucketClass } from '@/utils/colors'
 import { parseAmount, percentage } from '@/utils/money'
+import ColorPicker from './ColorPicker.vue'
 import ConfirmButton from './ConfirmButton.vue'
 import EditableAmount from './EditableAmount.vue'
 
@@ -14,6 +16,13 @@ const { busy, error, run } = useAction()
 const name = ref('')
 const amount = ref('')
 const kind = ref('spending')
+// Bucket whose color swatches are open (one at a time).
+const pickingColorFor = ref(null)
+
+async function changeColor(allocation, color) {
+  pickingColorFor.value = null
+  await run(() => budget.updateBucket(allocation.bucket_id, { color }))
+}
 
 function share(allocation) {
   return percentage(allocation.amount, props.month.expected_income)
@@ -45,9 +54,24 @@ async function add() {
     </p>
 
     <ul class="rows">
-      <li v-for="allocation in month.allocations" :key="allocation.id" class="row">
+      <li
+        v-for="allocation in month.allocations"
+        :key="allocation.id"
+        class="row colored-row"
+        :class="bucketClass(allocation.bucket_color)"
+      >
         <div class="row-head">
           <span class="row-name">
+            <button
+              type="button"
+              class="color-dot"
+              :aria-label="`Change color of ${allocation.bucket_name}`"
+              :aria-expanded="pickingColorFor === allocation.bucket_id ? 'true' : 'false'"
+              @click="
+                pickingColorFor =
+                  pickingColorFor === allocation.bucket_id ? null : allocation.bucket_id
+              "
+            ></button>
             {{ allocation.bucket_name }}
             <span v-if="allocation.kind === 'savings'" class="tag">Savings</span>
           </span>
@@ -58,6 +82,12 @@ async function add() {
             @confirm="run(() => budget.archiveBucket(allocation.bucket_id))"
           />
         </div>
+        <ColorPicker
+          v-if="pickingColorFor === allocation.bucket_id"
+          :model-value="allocation.bucket_color"
+          :label="`Color of ${allocation.bucket_name}`"
+          @update:model-value="(color) => changeColor(allocation, color)"
+        />
         <div class="row-amounts">
           <div class="amount-field">
             <span class="amount-label">Per month</span>
@@ -73,11 +103,7 @@ async function add() {
           <span class="share">{{ Math.round(share(allocation)) }}% of income</span>
         </div>
         <div class="bar thin" aria-hidden="true">
-          <span
-            class="bar-fill"
-            :class="allocation.kind"
-            :style="{ width: `${share(allocation)}%` }"
-          ></span>
+          <span class="bar-fill" :style="{ width: `${share(allocation)}%` }"></span>
         </div>
       </li>
     </ul>

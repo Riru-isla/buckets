@@ -5,6 +5,7 @@ import { useBudgetStore } from '@/stores/budget'
 import { useExpensesStore } from '@/stores/expenses'
 import { useAction } from '@/composables/useAction'
 import { monthLabel, nextMonthName } from '@/utils/dates'
+import { bucketClass } from '@/utils/colors'
 import { isZero } from '@/utils/money'
 import BucketPanel from '@/components/BucketPanel.vue'
 import MoneyText from '@/components/MoneyText.vue'
@@ -74,7 +75,7 @@ function onScroll() {
             :key="allocation.id"
             type="button"
             class="bucket-tab"
-            :class="{ active: index === active }"
+            :class="[bucketClass(allocation.bucket_color), { active: index === active }]"
             :aria-current="index === active ? 'true' : undefined"
             @click="show(index)"
           >

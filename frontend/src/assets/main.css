@@ -488,11 +488,11 @@ a.meter-card:active {
   display: flex;
   height: 14px;
   border-radius: 999px;
-  background: var(--accent-soft);
+  background: var(--bucket-soft, var(--accent-soft));
   overflow: hidden;
 }
 .meter-spent {
-  background: var(--accent);
+  background: var(--bucket, var(--accent));
   transition: width 0.25s ease;
 }
 .meter-expected {
@@ -504,9 +504,6 @@ a.meter-card:active {
     transparent 7px
   );
   transition: width 0.25s ease;
-}
-.meter-card.tight .meter-spent {
-  background: var(--tight);
 }
 .meter-card.over .meter-spent {
   background: var(--danger);
@@ -843,4 +840,128 @@ input[type='checkbox'] {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Bucket colors. Each .bucket-<name> sets --bucket (strong) and --bucket-soft
+   (tint) for everything inside it. Names match Bucket::COLORS. */
+.bucket-teal {
+  --bucket: #0f766e;
+}
+.bucket-blue {
+  --bucket: #2563eb;
+}
+.bucket-violet {
+  --bucket: #7c3aed;
+}
+.bucket-amber {
+  --bucket: #b45309;
+}
+.bucket-green {
+  --bucket: #15803d;
+}
+.bucket-pink {
+  --bucket: #be185d;
+}
+.bucket-orange {
+  --bucket: #c2410c;
+}
+.bucket-slate {
+  --bucket: #475569;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .bucket-teal {
+    --bucket: #2dd4bf;
+  }
+  :root:not([data-theme='light']) .bucket-blue {
+    --bucket: #60a5fa;
+  }
+  :root:not([data-theme='light']) .bucket-violet {
+    --bucket: #a78bfa;
+  }
+  :root:not([data-theme='light']) .bucket-amber {
+    --bucket: #fbbf24;
+  }
+  :root:not([data-theme='light']) .bucket-green {
+    --bucket: #4ade80;
+  }
+  :root:not([data-theme='light']) .bucket-pink {
+    --bucket: #f472b6;
+  }
+  :root:not([data-theme='light']) .bucket-orange {
+    --bucket: #fb923c;
+  }
+  :root:not([data-theme='light']) .bucket-slate {
+    --bucket: #94a3b8;
+  }
+}
+[class*='bucket-'] {
+  --bucket-soft: color-mix(in srgb, var(--bucket) 16%, var(--surface));
+}
+
+.panel {
+  border-top: 5px solid var(--bucket);
+}
+.bucket-tab::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--bucket);
+  vertical-align: middle;
+}
+.bucket-tab.active {
+  background: var(--bucket);
+  border-color: var(--bucket);
+  color: var(--surface);
+}
+.bucket-tab.active::before {
+  background: var(--surface);
+}
+.bucket-title::before,
+.color-dot {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--bucket);
+  vertical-align: middle;
+}
+.colored-row {
+  border-left: 4px solid var(--bucket);
+  padding-left: 10px;
+}
+.rows .colored-row:first-child {
+  padding-top: 4px;
+}
+.colored-row .bar-fill {
+  background: var(--bucket);
+}
+.color-dot {
+  min-height: 0;
+  padding: 0;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+  cursor: pointer;
+}
+.color-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatch {
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bucket);
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.swatch.selected {
+  box-shadow: 0 0 0 2px var(--text);
 }

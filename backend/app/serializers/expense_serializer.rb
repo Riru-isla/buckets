@@ -5,6 +5,7 @@ module ExpenseSerializer
       month_id: expense.month_id,
       bucket_id: expense.bucket_id,
       bucket_name: expense.bucket.name,
+      bucket_color: expense.bucket.color,
       category_id: expense.category_id,
       category_name: expense.category.name,
       description: expense.description,

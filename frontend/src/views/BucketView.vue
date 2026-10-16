@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useBudgetStore } from '@/stores/budget'
 import { useExpensesStore } from '@/stores/expenses'
 import { useAction } from '@/composables/useAction'
+import { bucketClass } from '@/utils/colors'
 import BucketMeter from '@/components/BucketMeter.vue'
 import ExpenseRow from '@/components/ExpenseRow.vue'
 
@@ -39,7 +40,9 @@ watch(bucketId, load)
     <p v-else-if="!loaded" class="muted">Loading…</p>
     <p v-else-if="!allocation" class="card muted">This bucket isn't part of the current month.</p>
     <template v-else>
-      <h1>{{ allocation.bucket_name }}</h1>
+      <h1 class="bucket-title" :class="bucketClass(allocation.bucket_color)">
+        {{ allocation.bucket_name }}
+      </h1>
       <BucketMeter :allocation="allocation" :link="false" />
       <RouterLink :to="`/expenses/new?bucket=${bucketId}`" class="button-link"
         >+ Add expense</RouterLink

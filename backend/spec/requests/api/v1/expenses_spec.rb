@@ -22,7 +22,7 @@ RSpec.describe "/api/v1/expenses" do
 
       expect(response).to have_http_status(:created)
       expect(json["expense"]).to include(
-        "bucket_name" => "Day to day", "category_name" => "Hobbies", "description" => "Games Workshop",
+        "bucket_name" => "Day to day", "bucket_color" => day_to_day.color, "category_name" => "Hobbies", "description" => "Games Workshop",
         "amount" => "45.50", "status" => "confirmed", "spent_on" => "2026-10-16", "tags" => %w[gift warhammer],
         "note" => "Birthday present", "repeats_monthly" => false, "recurring_expense_id" => nil,
         "created_by" => "Alex", "month_id" => household.current_month.id

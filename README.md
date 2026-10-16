@@ -50,7 +50,7 @@ Auth is JWT-based so web and a future iOS app share it:
 | GET | `/api/v1/months/:id` | ✓ | |
 | POST | `/api/v1/months/:id/close` | ✓ | closes it and returns the newly opened month (skipped months are not created) |
 | PATCH | `/api/v1/months/:month_id/allocations/:id` | ✓ | `amount` — adjust one bucket for that month only |
-| GET/POST | `/api/v1/buckets` | ✓ | `name, kind (spending\|savings), monthly_amount`; new buckets are allocated in the open month |
+| GET/POST | `/api/v1/buckets` | ✓ | `name, kind (spending\|savings), monthly_amount, color`; new buckets are allocated in the open month and get the next free color |
 | GET/PATCH | `/api/v1/buckets/:id` | ✓ | also `position`; `apply_to_current_month` (default true) |
 | DELETE | `/api/v1/buckets/:id` | ✓ | archives (soft delete), history is kept |
 | GET/POST | `/api/v1/income_sources` | ✓ | `name, expected_amount`; new sources are added to the open month |

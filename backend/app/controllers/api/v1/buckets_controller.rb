@@ -13,14 +13,14 @@ module Api
         render json: { bucket: BucketSerializer.call(find_bucket) }
       end
 
-      # POST /api/v1/buckets { name, kind, monthly_amount }
+      # POST /api/v1/buckets { name, kind, monthly_amount, color (optional, auto-assigned) }
       # Also allocates it in the current open month.
       def create
         bucket = current_household.buckets.create!(bucket_params)
         render json: { bucket: BucketSerializer.call(bucket) }, status: :created
       end
 
-      # PATCH /api/v1/buckets/:id { name, kind, monthly_amount, position, apply_to_current_month }
+      # PATCH /api/v1/buckets/:id { name, kind, monthly_amount, color, position, apply_to_current_month }
       # apply_to_current_month (default true): also update this month's allocation.
       def update
         bucket = find_active_bucket
@@ -40,7 +40,7 @@ module Api
       private
 
       def bucket_params
-        params.permit(:name, :kind, :monthly_amount)
+        params.permit(:name, :kind, :monthly_amount, :color)
       end
 
       def find_bucket

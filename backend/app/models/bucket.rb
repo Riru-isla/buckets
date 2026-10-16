@@ -4,6 +4,9 @@ class Bucket < ApplicationRecord
   include Archivable
 
   MAX_AMOUNT = Archivable::MAX_AMOUNT
+  # Named colors; the frontend maps each to a light and a dark shade. No red:
+  # red is reserved for "over budget".
+  COLORS = %w[teal blue violet amber green pink orange slate].freeze
 
   has_many :bucket_allocations, dependent: :restrict_with_error
   has_many :expenses, dependent: :restrict_with_error
@@ -12,7 +15,9 @@ class Bucket < ApplicationRecord
   enum :kind, { spending: 0, savings: 1 }, validate: true
 
   validates :monthly_amount, numericality: { greater_than_or_equal_to: 0, less_than: MAX_AMOUNT }
+  validates :color, inclusion: { in: COLORS }
 
+  before_validation :assign_color, on: :create
   after_create :allocate_in_current_month
 
   # Buckets are never hard-deleted so past months keep their history.
@@ -48,6 +53,14 @@ class Bucket < ApplicationRecord
   end
 
   private
+
+  # The first color no active bucket uses yet, cycling once all are taken.
+  def assign_color
+    return if color.present? || household.nil?
+
+    used = household.buckets.active.pluck(:color)
+    self.color = (COLORS - used).first || COLORS[used.size % COLORS.size]
+  end
 
   def allocate_in_current_month
     # find_or_create: opening a month (legacy households) already snapshots this bucket.

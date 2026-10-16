@@ -63,6 +63,8 @@ describe('HomeView', () => {
     const { wrapper } = mountHome({ budget: { month: sampleMonth() } })
     const tabs = wrapper.findAll('.bucket-tab')
     expect(tabs.map((t) => t.text())).toEqual(['Savings', 'Day to day'])
+    expect(tabs[1].classes()).toContain('bucket-violet')
+    expect(wrapper.findAll('.panel')[1].classes()).toContain('bucket-violet')
     expect(tabs[0].attributes('aria-current')).toBe('true')
 
     await tabs[1].trigger('click')

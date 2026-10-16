@@ -12,7 +12,8 @@ RSpec.describe "/api/v1/recurring_expenses" do
     get "/api/v1/recurring_expenses", headers: headers
 
     expect(json["recurring_expenses"].sole).to include("description" => "Netflix", "amount" => "10.00",
-                                                       "tags" => %w[tv], "active" => true)
+                                                       "tags" => %w[tv], "active" => true,
+                                                       "bucket_color" => netflix.bucket.color)
   end
 
   it "updates future months' amount and tags" do

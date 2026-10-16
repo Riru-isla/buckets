@@ -27,6 +27,36 @@ describe('BucketList', () => {
     expect(rows[0].text()).toContain('33% of income')
     expect(rows[1].find('.tag').exists()).toBe(false)
     expect(rows[1].get('.bar-fill').attributes('style')).toContain('width: 33.3')
+    expect(rows.map((r) => r.classes().find((c) => c.startsWith('bucket-')))).toEqual([
+      'bucket-teal',
+      'bucket-violet',
+    ])
+  })
+
+  it("changes a bucket's color from its dot", async () => {
+    const { wrapper, budget } = mountList()
+    const dot = wrapper.get('[aria-label="Change color of Day to day"]')
+    expect(wrapper.find('.color-picker').exists()).toBe(false)
+
+    await dot.trigger('click')
+    expect(dot.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('.color-picker').attributes('aria-label')).toBe('Color of Day to day')
+    expect(wrapper.get('[aria-label="violet"]').classes()).toContain('selected')
+
+    await wrapper.get('[aria-label="amber"]').trigger('click')
+    expect(budget.updateBucket).toHaveBeenCalledWith(42, { color: 'amber' })
+    expect(wrapper.find('.color-picker').exists()).toBe(false)
+  })
+
+  it('opens one color picker at a time and closes it on a second tap', async () => {
+    const { wrapper } = mountList()
+    await wrapper.get('[aria-label="Change color of Savings"]').trigger('click')
+    await wrapper.get('[aria-label="Change color of Day to day"]').trigger('click')
+    expect(wrapper.findAll('.color-picker')).toHaveLength(1)
+    expect(wrapper.get('.color-picker').attributes('aria-label')).toBe('Color of Day to day')
+
+    await wrapper.get('[aria-label="Change color of Day to day"]').trigger('click')
+    expect(wrapper.find('.color-picker').exists()).toBe(false)
   })
 
   it("updates a bucket's monthly amount", async () => {

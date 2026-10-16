@@ -24,7 +24,8 @@ RSpec.describe "/api/v1/buckets" do
     it "shows a bucket" do
       bucket = create(:bucket, household: household, monthly_amount: "1000")
       get "/api/v1/buckets/#{bucket.id}", headers: headers
-      expect(json["bucket"]).to include("id" => bucket.id, "monthly_amount" => "1000.00", "archived" => false)
+      expect(json["bucket"]).to include("id" => bucket.id, "monthly_amount" => "1000.00", "archived" => false,
+                                       "color" => "teal")
     end
 
     it "returns 404 for another household's bucket" do
@@ -84,6 +85,15 @@ RSpec.describe "/api/v1/buckets" do
 
       expect(bucket.reload.monthly_amount).to eq(600)
       expect(bucket.current_allocation.amount).to eq(500)
+    end
+
+    it "changes the color, rejecting unknown ones" do
+      patch "/api/v1/buckets/#{bucket.id}", params: { color: "amber" }, headers: headers, as: :json
+      expect(json.dig("bucket", "color")).to eq("amber")
+
+      patch "/api/v1/buckets/#{bucket.id}", params: { color: "red" }, headers: headers, as: :json
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json.dig("error", "details")).to include("color")
     end
 
     it "updates the position" do

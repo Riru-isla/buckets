@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
+import { bucketClass } from '@/utils/colors'
 import BucketMeter from './BucketMeter.vue'
 import ExpenseRow from './ExpenseRow.vue'
 import MoneyText from './MoneyText.vue'
@@ -18,7 +19,11 @@ const hiddenCount = computed(() => props.expenses.length - latest.value.length)
 </script>
 
 <template>
-  <article class="panel card" :aria-label="allocation.bucket_name">
+  <article
+    class="panel card"
+    :class="bucketClass(allocation.bucket_color)"
+    :aria-label="allocation.bucket_name"
+  >
     <BucketMeter :allocation="allocation" :link="false" />
 
     <dl class="panel-stats">

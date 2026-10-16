@@ -2,6 +2,7 @@
 import { onMounted } from 'vue'
 import { useExpensesStore } from '@/stores/expenses'
 import { useAction } from '@/composables/useAction'
+import { bucketClass } from '@/utils/colors'
 import ConfirmButton from './ConfirmButton.vue'
 import EditableAmount from './EditableAmount.vue'
 
@@ -27,7 +28,12 @@ function details(item) {
       Nothing repeats yet. Tick "Repeats every month" when adding an expense.
     </p>
     <ul v-else class="rows">
-      <li v-for="item in expenses.recurring" :key="item.id" class="row">
+      <li
+        v-for="item in expenses.recurring"
+        :key="item.id"
+        class="row colored-row"
+        :class="bucketClass(item.bucket_color)"
+      >
         <div class="row-head">
           <span class="row-name">{{ item.description }}</span>
           <ConfirmButton

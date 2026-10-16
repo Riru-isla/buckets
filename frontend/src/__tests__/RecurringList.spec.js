@@ -8,6 +8,7 @@ const netflix = {
   id: 9,
   bucket_id: 42,
   bucket_name: 'Fixed expenses',
+  bucket_color: 'blue',
   category_id: 61,
   category_name: 'Subscriptions',
   description: 'Netflix',
@@ -28,6 +29,7 @@ describe('RecurringList', () => {
     const { wrapper, expenses } = mountList()
     expect(expenses.loadRecurring).toHaveBeenCalled()
     expect(wrapper.get('.row-name').text()).toBe('Netflix')
+    expect(wrapper.get('.row').classes()).toContain('bucket-blue')
     expect(wrapper.get('.expense-meta').text()).toBe('Fixed expenses · Subscriptions #tv #family')
     expect(wrapper.text()).toContain('12,99 €')
   })
