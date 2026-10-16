@@ -39,6 +39,11 @@ export const useExpensesStore = defineStore('expenses', {
       return expense
     },
 
+    // Changes what future months expect for a repeating expense.
+    async updateRecurring(id, attributes) {
+      return (await api.patch(`/recurring_expenses/${id}`, attributes)).recurring_expense
+    },
+
     async remove(id) {
       await api.delete(`/expenses/${id}`)
       this.list = this.list.filter((e) => e.id !== id)

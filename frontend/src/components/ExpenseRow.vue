@@ -1,12 +1,13 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { useExpensesStore } from '@/stores/expenses'
-import { useAction } from '@/composables/useAction'
 import { shortDate } from '@/utils/dates'
 import MoneyText from './MoneyText.vue'
+import PayExpenseForm from './PayExpenseForm.vue'
 
 const props = defineProps({ expense: { type: Object, required: true } })
+
+const paying = ref(false)
 
 // "Groceries · 16 Oct · monthly"
 const meta = computed(() =>
@@ -18,9 +19,6 @@ const meta = computed(() =>
     .filter(Boolean)
     .join(' · '),
 )
-
-const expenses = useExpensesStore()
-const { busy, error, run } = useAction()
 </script>
 
 <template>
@@ -35,16 +33,19 @@ const { busy, error, run } = useAction()
     <div class="expense-side">
       <MoneyText :amount="expense.amount" />
       <button
-        v-if="expense.status === 'expected'"
+        v-if="expense.status === 'expected' && !paying"
         type="button"
         class="small"
-        :disabled="busy"
-        :aria-label="`Mark ${expense.description} as paid`"
-        @click="run(() => expenses.confirm(expense.id))"
+        @click="paying = true"
       >
-        Paid
+        Mark as paid
       </button>
     </div>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <PayExpenseForm
+      v-if="paying"
+      :expense="expense"
+      @done="paying = false"
+      @cancel="paying = false"
+    />
   </li>
 </template>
