@@ -1,23 +1,46 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useBudgetStore } from '@/stores/budget'
+import { useExpensesStore } from '@/stores/expenses'
 import { useAction } from '@/composables/useAction'
 import { monthLabel, nextMonthName } from '@/utils/dates'
 import { isZero } from '@/utils/money'
-import BucketMeter from '@/components/BucketMeter.vue'
+import BucketPanel from '@/components/BucketPanel.vue'
 import MoneyText from '@/components/MoneyText.vue'
 
 const budget = useBudgetStore()
+const expenses = useExpensesStore()
 const { error, run } = useAction()
 
-onMounted(() => run(() => budget.loadCurrentMonth()))
+const carousel = ref(null)
+const active = ref(0)
+
+onMounted(() => run(() => Promise.all([budget.loadCurrentMonth(), expenses.load()])))
 
 const month = computed(() => budget.month)
+const expensesByBucket = computed(() => Object.groupBy(expenses.list, (e) => e.bucket_id))
+
+// Jump to a bucket's panel from the name chips (handy where you can't swipe).
+function show(index) {
+  active.value = index
+  carousel.value.children[index].scrollIntoView({
+    behavior: 'smooth',
+    block: 'nearest',
+    inline: 'start',
+  })
+}
+
+// Keep the highlighted chip in sync while swiping.
+function onScroll() {
+  const el = carousel.value
+  const panelWidth = el.scrollWidth / el.children.length
+  active.value = panelWidth > 0 ? Math.round(el.scrollLeft / panelWidth) : 0
+}
 </script>
 
 <template>
-  <main class="page">
+  <main class="page home">
     <p v-if="error" class="form-error" role="alert">Couldn't load this month: {{ error }}</p>
     <template v-else-if="month">
       <header class="page-header">
@@ -40,11 +63,29 @@ const month = computed(() => budget.month)
         No buckets yet. <RouterLink to="/plan">Set up your income and buckets</RouterLink> to get
         started.
       </p>
-      <ul v-else class="meters">
-        <li v-for="allocation in month.allocations" :key="allocation.id">
-          <BucketMeter :allocation="allocation" />
-        </li>
-      </ul>
+      <template v-else>
+        <nav class="bucket-tabs" aria-label="Buckets">
+          <button
+            v-for="(allocation, index) in month.allocations"
+            :key="allocation.id"
+            type="button"
+            class="bucket-tab"
+            :class="{ active: index === active }"
+            :aria-current="index === active ? 'true' : undefined"
+            @click="show(index)"
+          >
+            {{ allocation.bucket_name }}
+          </button>
+        </nav>
+        <ul ref="carousel" class="carousel" @scroll.passive="onScroll">
+          <li v-for="allocation in month.allocations" :key="allocation.id">
+            <BucketPanel
+              :allocation="allocation"
+              :expenses="expensesByBucket[allocation.bucket_id]"
+            />
+          </li>
+        </ul>
+      </template>
     </template>
     <p v-else class="muted">Loading…</p>
   </main>

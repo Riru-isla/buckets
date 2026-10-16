@@ -6,8 +6,10 @@ import { useAuthStore } from '@/stores/auth'
 const auth = useAuthStore()
 const route = useRoute()
 
-// The quick-add button is everywhere except on the expense form itself.
-const showQuickAdd = computed(() => auth.isAuthenticated && !route.path.startsWith('/expenses'))
+// Home has an add button per bucket panel, and the form doesn't need one.
+const showQuickAdd = computed(
+  () => auth.isAuthenticated && route.path !== '/' && !route.path.startsWith('/expenses'),
+)
 </script>
 
 <template>

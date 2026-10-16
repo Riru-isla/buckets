@@ -21,14 +21,14 @@ const links = (wrapper) => wrapper.findAllComponents(RouterLinkStub).map((l) => 
 
 describe('App', () => {
   it('shows the navigation and the quick-add button when logged in', () => {
-    path = '/'
+    path = '/plan'
     const wrapper = mountApp(sampleUser())
     expect(links(wrapper)).toEqual(['/', '/', '/plan', '/settings', '/expenses/new'])
     expect(wrapper.get('.fab').text()).toBe('+ Expense')
   })
 
-  it('hides the quick-add button on the expense form', () => {
-    path = '/expenses/new'
+  it.each(['/', '/expenses/new', '/expenses/5'])('hides the quick-add button on %s', (current) => {
+    path = current
     expect(mountApp(sampleUser()).find('.fab').exists()).toBe(false)
   })
 

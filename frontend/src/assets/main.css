@@ -681,3 +681,94 @@ input[type='checkbox'] {
 .text-input {
   max-width: 220px;
 }
+
+/* Home: swipeable bucket panels */
+.home {
+  padding-bottom: 32px; /* no floating button here */
+}
+.bucket-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 0 16px;
+}
+.bucket-tab {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-weight: 500;
+}
+.bucket-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.carousel {
+  list-style: none;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 16px;
+  overscroll-behavior-x: contain;
+  margin: 0 -16px;
+  padding: 0 16px 8px;
+}
+.carousel > li {
+  flex: 0 0 88%; /* the next panel peeks in, so it's clear you can swipe */
+  max-width: 440px;
+  scroll-snap-align: start;
+  display: flex;
+}
+.panel {
+  flex: 1;
+}
+.panel .meter-card {
+  padding: 0;
+  border: none;
+}
+.panel h3 {
+  margin-top: 4px;
+}
+.panel-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.panel-stats dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.panel-stats dd {
+  margin: 0;
+  font-weight: 650;
+  font-size: 0.95rem;
+}
+.panel-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+.panel-actions .button-link {
+  width: 100%;
+}
+.button-link.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.see-all {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
