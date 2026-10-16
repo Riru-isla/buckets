@@ -113,7 +113,8 @@ async function submit() {
       rememberBucket(form.bucket_id)
     }
   })
-  if (saved) router.push(`/buckets/${form.bucket_id}`)
+  // New expenses go back to the dashboard; edits return to the bucket.
+  if (saved) router.push(expenseId.value ? `/buckets/${form.bucket_id}` : '/')
 }
 
 async function remove() {

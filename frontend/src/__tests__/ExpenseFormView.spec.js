@@ -85,7 +85,7 @@ describe('ExpenseFormView', () => {
       expect(wrapper.text()).toContain('You need a bucket first.')
     })
 
-    it('adds a paid expense, remembers the bucket and goes to it', async () => {
+    it('adds a paid expense, remembers the bucket and goes back to the dashboard', async () => {
       const { wrapper, expenses } = await mountForm()
       await fillBasics(wrapper)
       await input(wrapper, 'Bucket').setValue('42')
@@ -109,7 +109,7 @@ describe('ExpenseFormView', () => {
         repeats_monthly: false,
       })
       expect(localStorage.getItem('buckets.lastBucket')).toBe('42')
-      expect(push).toHaveBeenCalledWith('/buckets/42')
+      expect(push).toHaveBeenCalledWith('/')
     })
 
     it('adds a repeating expense that is still expected', async () => {
