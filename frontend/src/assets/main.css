@@ -772,3 +772,53 @@ input[type='checkbox'] {
   font-size: 0.9rem;
   color: var(--muted);
 }
+
+/* Computer screens: use the width. Mobile styles above stay the default. */
+@media (min-width: 900px) {
+  .page.wide {
+    max-width: 1200px;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .topbar {
+    padding-inline: max(24px, calc((100% - 1200px) / 2 + 24px));
+  }
+
+  /* Home: three panels side by side; more than three scroll sideways in threes. */
+  .carousel {
+    margin: 0;
+    padding: 0 0 8px;
+    scroll-padding: 0;
+    gap: 16px;
+  }
+  .carousel > li {
+    /* Grows to fill the row when there are fewer than three buckets. */
+    flex: 1 0 calc((100% - 2 * 16px) / 3);
+    max-width: none;
+  }
+  .bucket-tabs {
+    margin: 0;
+    padding: 0;
+  }
+  .bucket-tabs.fits-desktop {
+    display: none;
+  }
+
+  /* Plan: summary on top, cards in two columns. */
+  .plan-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--gap);
+    align-items: start;
+  }
+  .plan-grid > .card {
+    margin: 0;
+  }
+}
+@media (max-width: 899px) {
+  .plan-grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+  }
+}

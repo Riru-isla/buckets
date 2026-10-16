@@ -119,3 +119,20 @@ describe('HomeView', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe("Couldn't load this month: Network down")
   })
 })
+
+describe('HomeView on a computer', () => {
+  it('only needs the bucket chips when more than three panels exist', () => {
+    const three = mountHome({ budget: { month: sampleMonth() } }).wrapper
+    expect(three.get('.bucket-tabs').classes()).toContain('fits-desktop')
+    three.unmount()
+
+    const allocations = [31, 32, 33, 34].map((id) => ({
+      ...sampleMonth().allocations[0],
+      id,
+      bucket_id: id,
+    }))
+    const four = mountHome({ budget: { month: sampleMonth({ allocations }) } }).wrapper
+    expect(four.get('.bucket-tabs').classes()).not.toContain('fits-desktop')
+    four.unmount()
+  })
+})

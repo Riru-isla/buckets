@@ -40,7 +40,7 @@ function onScroll() {
 </script>
 
 <template>
-  <main class="page home">
+  <main class="page wide home">
     <p v-if="error" class="form-error" role="alert">Couldn't load this month: {{ error }}</p>
     <template v-else-if="month">
       <header class="page-header">
@@ -64,7 +64,11 @@ function onScroll() {
         started.
       </p>
       <template v-else>
-        <nav class="bucket-tabs" aria-label="Buckets">
+        <nav
+          class="bucket-tabs"
+          :class="{ 'fits-desktop': month.allocations.length <= 3 }"
+          aria-label="Buckets"
+        >
           <button
             v-for="(allocation, index) in month.allocations"
             :key="allocation.id"

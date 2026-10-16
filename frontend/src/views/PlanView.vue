@@ -18,7 +18,7 @@ const month = computed(() => budget.month)
 </script>
 
 <template>
-  <main class="page">
+  <main class="page wide">
     <p v-if="error" class="form-error" role="alert">Couldn't load this month: {{ error }}</p>
     <template v-else-if="month">
       <header class="page-header">
@@ -31,10 +31,12 @@ const month = computed(() => budget.month)
       </p>
 
       <MonthSummary :month="month" />
-      <IncomeList :month="month" />
-      <BucketList :month="month" />
-      <CategoryList />
-      <CloseMonth :month="month" />
+      <div class="plan-grid">
+        <IncomeList :month="month" />
+        <BucketList :month="month" />
+        <CategoryList />
+        <CloseMonth :month="month" />
+      </div>
     </template>
     <p v-else class="muted">Loading…</p>
   </main>
