@@ -116,6 +116,16 @@ RSpec.describe Bucket do
       expect(bucket.current_allocation.amount).to eq(450)
     end
 
+    it "keeps last month's carry-over on top of the new amount" do
+      bucket.current_allocation.receive_carry!(BigDecimal("200"))
+      bucket.update_with_current_month!({ monthly_amount: "600.00" })
+      expect(bucket.current_allocation).to have_attributes(amount: 800, carried_over: 200)
+
+      bucket.current_allocation.receive_carry!(BigDecimal("-1000"))
+      bucket.update_with_current_month!({ monthly_amount: "100.00" })
+      expect(bucket.current_allocation.amount).to eq(0)
+    end
+
     it "never rewrites closed months" do
       Months::Close.call(current_month, today: current_month.starts_on.next_month)
       old_allocation = current_month.bucket_allocations.find_by(bucket: bucket)

@@ -18,11 +18,19 @@ module Api
       end
 
       # POST /api/v1/months/:id/close  -> returns the newly opened month
+      #   { buckets: [{ bucket_id, action: carry_over|to_savings|none, target_bucket_id }],
+      #     move_expected_expense_ids: [...] }
       def close
-        next_month = ::Months::Close.call(find_month)
+        next_month = ::Months::Close.call(
+          find_month,
+          leftovers: params.fetch(:buckets, []).map { |b| b.permit(:bucket_id, :action, :target_bucket_id).to_h.symbolize_keys },
+          move_expected_expense_ids: Array(params[:move_expected_expense_ids])
+        )
         render json: { month: MonthSerializer.call(next_month) }
       rescue ::Months::Close::NotOpen => e
         render_error(:unprocessable_content, "month_not_open", e.message)
+      rescue ::Months::Close::InvalidInstructions => e
+        render_error(:unprocessable_content, "invalid_close", e.message)
       end
 
       private

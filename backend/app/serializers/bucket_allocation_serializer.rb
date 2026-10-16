@@ -2,7 +2,7 @@ module BucketAllocationSerializer
   # spent/expected: confirmed and still-expected expense totals for this bucket
   # in the allocation's month (pre-computed by the caller to avoid N+1 queries).
   def self.call(allocation, spent: nil, expected: nil)
-    spent ||= allocation.month.expenses.confirmed.where(bucket_id: allocation.bucket_id).sum(:amount)
+    spent ||= allocation.spent
     expected ||= allocation.month.expenses.expected.where(bucket_id: allocation.bucket_id).sum(:amount)
     remaining = allocation.amount - spent
     {
@@ -12,12 +12,18 @@ module BucketAllocationSerializer
       bucket_name: allocation.bucket.name,
       kind: allocation.bucket.kind,
       bucket_color: allocation.bucket.color,
+      # Includes carried_over (from last month's leftover or overspending).
       amount: Money.format(allocation.amount),
+      carried_over: Money.format(allocation.carried_over),
       spent: Money.format(spent),
       expected: Money.format(expected),
       remaining: Money.format(remaining),
       # What's free once the expected expenses are paid too (negative = over budget).
-      free: Money.format(remaining - expected)
+      free: Money.format(remaining - expected),
+      # Decided when the month was closed (nil while it is open).
+      leftover_amount: (Money.format(allocation.leftover_amount) if allocation.leftover_amount),
+      leftover_action: allocation.leftover_action,
+      leftover_target_bucket_id: allocation.leftover_target_bucket_id
     }
   end
 end

@@ -36,4 +36,37 @@ RSpec.describe BucketAllocation do
     expect(allocation).not_to be_valid
     expect(allocation.errors[:month]).to include("must exist")
   end
+
+  it { is_expected.to belong_to(:leftover_target_bucket).class_name("Bucket").optional }
+
+  it "only accepts known leftover actions" do
+    allocation.leftover_action = "spend_it"
+    expect(allocation).not_to be_valid
+    allocation.leftover_action = "to_savings"
+    expect(allocation).to be_valid
+  end
+
+  describe "#spent and #leftover" do
+    it "count confirmed expenses of this bucket in this month only" do
+      create(:expense, household: household, bucket: bucket, amount: "30.00")
+      create(:expense, :expected, household: household, bucket: bucket, amount: "50.00")
+      create(:expense, household: household, amount: "70.00")
+
+      expect(allocation.spent).to eq(30)
+      expect(allocation.leftover).to eq(allocation.amount - 30)
+    end
+  end
+
+  describe "#receive_carry!" do
+    it "adds a leftover to the amount and remembers it" do
+      allocation.receive_carry!(BigDecimal("200"))
+      allocation.receive_carry!(BigDecimal("-50"))
+      expect(allocation.reload).to have_attributes(amount: 650, carried_over: 150)
+    end
+
+    it "never goes below zero" do
+      allocation.receive_carry!(BigDecimal("-900"))
+      expect(allocation.reload).to have_attributes(amount: 0, carried_over: -900)
+    end
+  end
 end

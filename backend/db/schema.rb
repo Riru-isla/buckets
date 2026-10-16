@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_16_184849) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_16_201517) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -20,7 +20,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_16_184849) do
     t.decimal "amount", precision: 12, scale: 2, default: "0.0", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.decimal "carried_over", precision: 12, scale: 2, default: "0.0", null: false
+    t.decimal "leftover_amount", precision: 12, scale: 2
+    t.string "leftover_action"
+    t.bigint "leftover_target_bucket_id"
     t.index ["bucket_id"], name: "index_bucket_allocations_on_bucket_id"
+    t.index ["leftover_target_bucket_id"], name: "index_bucket_allocations_on_leftover_target_bucket_id"
     t.index ["month_id", "bucket_id"], name: "index_bucket_allocations_on_month_id_and_bucket_id", unique: true
     t.index ["month_id"], name: "index_bucket_allocations_on_month_id"
     t.check_constraint "amount >= 0::numeric", name: "bucket_allocations_amount_non_negative"
@@ -186,6 +191,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_16_184849) do
   end
 
   add_foreign_key "bucket_allocations", "buckets"
+  add_foreign_key "bucket_allocations", "buckets", column: "leftover_target_bucket_id"
   add_foreign_key "bucket_allocations", "months"
   add_foreign_key "buckets", "households"
   add_foreign_key "categories", "households"

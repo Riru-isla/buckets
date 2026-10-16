@@ -42,7 +42,9 @@ class Bucket < ApplicationRecord
     transaction do
       update!(attributes)
       if apply_to_current_month && saved_change_to_monthly_amount?
-        current_allocation.update!(amount: monthly_amount)
+        # Anything carried over from last month stays on top of the new amount.
+        allocation = current_allocation
+        allocation.update!(amount: [ monthly_amount + allocation.carried_over, 0 ].max)
       end
     end
   end
