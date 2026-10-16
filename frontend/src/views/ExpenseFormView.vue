@@ -60,6 +60,7 @@ function fillFrom(expense) {
     paid: expense.status === 'confirmed',
     spent_on: expense.spent_on ?? todayISO(),
     note: expense.note ?? '',
+    repeats_monthly: expense.repeats_monthly,
   })
 }
 
@@ -70,6 +71,14 @@ function setDefaults() {
   const other = catalog.categories.find((c) => c.name === 'Other') ?? catalog.categories[0]
   form.category_id = other?.id ?? null
 }
+
+// Explains what toggling "Repeats every month" on an existing expense does.
+const repeatChange = computed(() => {
+  if (!original.value || original.value.repeats_monthly === form.repeats_monthly) return null
+  return form.repeats_monthly
+    ? 'From next month it will show up as expected.'
+    : "Next months won't expect it anymore. This month stays as it is."
+})
 
 // "Mercadona" again? Reuse the bucket, category and tags from last time.
 async function suggest() {
@@ -96,6 +105,7 @@ async function submit() {
     return
   }
   const payload = {
+    repeats_monthly: form.repeats_monthly,
     amount,
     description: form.description.trim(),
     bucket_id: form.bucket_id,
@@ -109,7 +119,7 @@ async function submit() {
     if (expenseId.value) {
       await expenses.update(expenseId.value, payload)
     } else {
-      await expenses.create({ ...payload, repeats_monthly: form.repeats_monthly })
+      await expenses.create(payload)
       rememberBucket(form.bucket_id)
     }
   })
@@ -191,11 +201,11 @@ async function remove() {
       </label>
       <p v-else class="muted">It will show as expected in the bucket until you mark it as paid.</p>
 
-      <label v-if="!expenseId" class="inline">
+      <label class="inline">
         <input v-model="form.repeats_monthly" type="checkbox" />
         Repeats every month
       </label>
-      <p v-else-if="original.repeats_monthly" class="muted">This expense repeats every month.</p>
+      <p v-if="repeatChange" class="muted">{{ repeatChange }}</p>
 
       <label>
         Note <span class="muted">(optional)</span>

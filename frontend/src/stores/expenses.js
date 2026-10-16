@@ -5,7 +5,7 @@ import { useBudgetStore } from './budget'
 // Expenses of the open month. Every change reloads the month so bucket
 // meters stay in sync with the server's totals.
 export const useExpensesStore = defineStore('expenses', {
-  state: () => ({ list: [] }),
+  state: () => ({ list: [], recurring: [] }),
 
   actions: {
     // filters: { bucket_id, category_id, status, tag }
@@ -39,9 +39,22 @@ export const useExpensesStore = defineStore('expenses', {
       return expense
     },
 
+    // Repeating expenses that new months will expect.
+    async loadRecurring() {
+      this.recurring = (await api.get('/recurring_expenses')).recurring_expenses
+    },
+
     // Changes what future months expect for a repeating expense.
     async updateRecurring(id, attributes) {
-      return (await api.patch(`/recurring_expenses/${id}`, attributes)).recurring_expense
+      const recurring = (await api.patch(`/recurring_expenses/${id}`, attributes)).recurring_expense
+      this.recurring = this.recurring.map((r) => (r.id === id ? recurring : r))
+      return recurring
+    },
+
+    // Future months stop expecting it; this month's expense is left alone.
+    async stopRecurring(id) {
+      await api.delete(`/recurring_expenses/${id}`)
+      this.recurring = this.recurring.filter((r) => r.id !== id)
     },
 
     async remove(id) {

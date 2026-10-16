@@ -64,13 +64,30 @@ describe('expenses store', () => {
     expect(api.get).toHaveBeenCalledWith('/months/current')
   })
 
-  it('updates a recurring expense for future months', async () => {
+  it('loads, updates and stops repeating expenses', async () => {
+    api.get.mockResolvedValueOnce({
+      recurring_expenses: [
+        { id: 9, amount: '45.00' },
+        { id: 10, amount: '12.99' },
+      ],
+    })
+    await expenses.loadRecurring()
+    expect(api.get).toHaveBeenCalledWith('/recurring_expenses')
+
     api.patch.mockResolvedValue({ recurring_expense: { id: 9, amount: '47.90' } })
     expect(await expenses.updateRecurring(9, { amount: '47.90' })).toEqual({
       id: 9,
       amount: '47.90',
     })
     expect(api.patch).toHaveBeenCalledWith('/recurring_expenses/9', { amount: '47.90' })
+    expect(expenses.recurring).toEqual([
+      { id: 9, amount: '47.90' },
+      { id: 10, amount: '12.99' },
+    ])
+
+    await expenses.stopRecurring(10)
+    expect(api.delete).toHaveBeenCalledWith('/recurring_expenses/10')
+    expect(expenses.recurring.map((r) => r.id)).toEqual([9])
   })
 
   it('removes an expense', async () => {

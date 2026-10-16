@@ -121,6 +121,32 @@ RSpec.describe "/api/v1/expenses" do
       expect(json["expense"]).to include("amount" => "12.00", "tags" => %w[a])
     end
 
+    it "turns repeating on and off" do
+      patch "/api/v1/expenses/#{expense.id}", params: { repeats_monthly: true }, headers: headers, as: :json
+      expect(json.dig("expense", "repeats_monthly")).to be(true)
+
+      patch "/api/v1/expenses/#{expense.id}", params: { repeats_monthly: false }, headers: headers, as: :json
+      expect(json.dig("expense", "repeats_monthly")).to be(false)
+      expect(household.recurring_expenses.active).to be_empty
+    end
+
+    it "leaves repeating alone when the flag isn't sent" do
+      expense.update_repeating!(true)
+      patch "/api/v1/expenses/#{expense.id}", params: { amount: "3.00" }, headers: headers, as: :json
+      expect(json.dig("expense", "repeats_monthly")).to be(true)
+    end
+
+    it "rolls back the edit when repeating can't be set up" do
+      allow(RecurringExpense).to receive(:new).and_wrap_original do |original, *args, **kwargs|
+        original.call(*args, **kwargs).tap { |r| r.amount = 0 }
+      end
+      patch "/api/v1/expenses/#{expense.id}", params: { amount: "3.00", repeats_monthly: true },
+                                              headers: headers, as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(expense.reload.amount).to eq(25)
+    end
+
     it "rejects changes in a closed month" do
       expense.month.update!(status: :closed)
       patch "/api/v1/expenses/#{expense.id}", params: { amount: "1.00" }, headers: headers, as: :json

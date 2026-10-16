@@ -31,10 +31,14 @@ module Api
         render json: { expense: ExpenseSerializer.call(expense) }, status: :created
       end
 
-      # PATCH /api/v1/expenses/:id { any editable field, tags }
+      # PATCH /api/v1/expenses/:id { any editable field, tags, repeats_monthly }
+      # repeats_monthly: true starts repeating from this expense, false stops it.
       def update
         expense = find_expense
-        expense.update!(expense_params)
+        Expense.transaction do
+          expense.update!(expense_params)
+          expense.update_repeating!(ActiveModel::Type::Boolean.new.cast(params[:repeats_monthly])) if params.key?(:repeats_monthly)
+        end
         render json: { expense: ExpenseSerializer.call(expense) }
       end
 

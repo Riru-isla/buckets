@@ -37,6 +37,19 @@ class Expense < ApplicationRecord
     recurring_expense&.active? || false
   end
 
+  # Turns monthly repetition on (from this expense) or off (future months stop
+  # expecting it). Past and current expenses are left as they are.
+  def update_repeating!(repeats)
+    if repeats && !repeats_monthly?
+      recurring = household.recurring_expenses.create!(
+        bucket: bucket, category: category, description: description, amount: amount, tag_names: tag_names
+      )
+      update!(recurring_expense: recurring)
+    elsif !repeats && repeats_monthly?
+      recurring_expense.stop!
+    end
+  end
+
   # The most recent expense with the same description, used to pre-fill the
   # bucket, category and tags when the user types "Mercadona" again.
   def self.last_like(description)

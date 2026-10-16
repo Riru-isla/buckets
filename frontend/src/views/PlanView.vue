@@ -7,6 +7,7 @@ import BucketList from '@/components/BucketList.vue'
 import CategoryList from '@/components/CategoryList.vue'
 import CloseMonth from '@/components/CloseMonth.vue'
 import IncomeList from '@/components/IncomeList.vue'
+import RecurringList from '@/components/RecurringList.vue'
 import MonthSummary from '@/components/MonthSummary.vue'
 
 const budget = useBudgetStore()
@@ -34,6 +35,7 @@ const month = computed(() => budget.month)
       <div class="plan-grid">
         <IncomeList :month="month" />
         <BucketList :month="month" />
+        <RecurringList />
         <CategoryList />
         <CloseMonth :month="month" />
       </div>

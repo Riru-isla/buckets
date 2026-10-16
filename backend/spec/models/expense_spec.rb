@@ -154,4 +154,38 @@ RSpec.describe Expense do
 
     expect(household.expenses.newest_first).to eq([ planned, recent, old ])
   end
+
+  describe "#update_repeating!" do
+    before { expense.update!(tag_names: %w[tv]) }
+
+    it "starts repeating from the expense" do
+      expense.update_repeating!(true)
+
+      expect(expense.reload).to be_repeats_monthly
+      expect(expense.recurring_expense).to have_attributes(description: expense.description, amount: expense.amount,
+                                                           bucket: bucket, category: category, tag_names: %w[tv])
+    end
+
+    it "stops repeating, keeping the expense and its link" do
+      expense.update_repeating!(true)
+      recurring = expense.recurring_expense
+
+      expense.update_repeating!(false)
+
+      expect(recurring.reload).not_to be_active
+      expect(expense.reload.recurring_expense).to eq(recurring)
+    end
+
+    it "does nothing when already in the requested state" do
+      expect { expense.update_repeating!(false) }.not_to change(RecurringExpense, :count)
+      expense.update_repeating!(true)
+      expect { expense.update_repeating!(true) }.not_to change(RecurringExpense, :count)
+    end
+
+    it "starts a new repetition after a stopped one" do
+      expense.update_repeating!(true)
+      expense.update_repeating!(false)
+      expect { expense.update_repeating!(true) }.to change(RecurringExpense.active, :count).by(1)
+    end
+  end
 end

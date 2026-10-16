@@ -233,8 +233,36 @@ describe('ExpenseFormView', () => {
       expect(input(wrapper, 'Bucket').element.value).toBe('42')
       expect(input(wrapper, 'Date').element.value).toBe('2026-10-16')
       expect(input(wrapper, 'Note').element.value).toBe('weekly shop')
-      expect(wrapper.text()).toContain('This expense repeats every month.')
-      expect(wrapper.text()).not.toContain('Repeats every month')
+      expect(field(wrapper, 'Repeats every month').get('input').element.checked).toBe(true)
+      expect(wrapper.text()).not.toContain("won't expect it")
+    })
+
+    it('stops repeating by unticking "Repeats every month"', async () => {
+      const { wrapper, expenses } = await mountForm({
+        expense: sampleExpense({ repeats_monthly: true }),
+      })
+      await field(wrapper, 'Repeats every month').get('input').setValue(false)
+      expect(wrapper.text()).toContain(
+        "Next months won't expect it anymore. This month stays as it is.",
+      )
+
+      await wrapper.get('form').trigger('submit')
+      expect(expenses.update).toHaveBeenCalledWith(
+        51,
+        expect.objectContaining({ repeats_monthly: false }),
+      )
+    })
+
+    it('starts repeating an existing expense', async () => {
+      const { wrapper, expenses } = await mountForm({ expense: sampleExpense() })
+      await field(wrapper, 'Repeats every month').get('input').setValue(true)
+      expect(wrapper.text()).toContain('From next month it will show up as expected.')
+
+      await wrapper.get('form').trigger('submit')
+      expect(expenses.update).toHaveBeenCalledWith(
+        51,
+        expect.objectContaining({ repeats_monthly: true }),
+      )
     })
 
     it('does not use suggestions while editing', async () => {

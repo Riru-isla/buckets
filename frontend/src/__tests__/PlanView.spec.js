@@ -22,7 +22,13 @@ describe('PlanView', () => {
     const { wrapper, catalog } = mountPlan({ month: sampleMonth() })
     expect(wrapper.get('.eyebrow').text()).toBe('Plan')
     expect(wrapper.get('h1').text()).toBe('October 2026')
-    for (const id of ['#income-title', '#buckets-title', '#categories-title', '#close-title']) {
+    for (const id of [
+      '#income-title',
+      '#buckets-title',
+      '#recurring-title',
+      '#categories-title',
+      '#close-title',
+    ]) {
       expect(wrapper.find(id).exists()).toBe(true)
     }
     expect(catalog.loadCategories).toHaveBeenCalled()
