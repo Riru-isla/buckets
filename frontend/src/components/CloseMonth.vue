@@ -1,14 +1,9 @@
 <script setup>
 import { computed } from 'vue'
-import { useBudgetStore } from '@/stores/budget'
-import { useAction } from '@/composables/useAction'
+import { RouterLink } from 'vue-router'
 import { monthLabel, nextMonthName } from '@/utils/dates'
-import ConfirmButton from './ConfirmButton.vue'
 
 const props = defineProps({ month: { type: Object, required: true } })
-
-const budget = useBudgetStore()
-const { error, run } = useAction()
 
 const current = computed(() => monthLabel(props.month))
 const next = computed(() => nextMonthName(props.month))
@@ -22,15 +17,11 @@ const next = computed(() => nextMonthName(props.month))
   >
     <h2 id="close-title">Close {{ current }}</h2>
     <p class="muted">
-      Closing locks this month and starts {{ next }} with the same buckets and income. Deciding what
-      to do with leftovers is coming soon.
+      Review what's left in each bucket, decide what to do with it, and start {{ next }}. Closing
+      locks {{ current }}.
     </p>
-    <ConfirmButton
-      :label="`Close ${current}`"
-      :prompt="`Close ${current}? You can't edit it afterwards.`"
-      confirm-label="Close month"
-      @confirm="run(() => budget.closeMonth())"
-    />
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <RouterLink :to="`/months/${month.id}/close`" class="button-link"
+      >Review and close {{ current }}</RouterLink
+    >
   </section>
 </template>

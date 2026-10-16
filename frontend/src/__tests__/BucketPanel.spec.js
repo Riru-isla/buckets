@@ -57,4 +57,9 @@ describe('BucketPanel', () => {
     expect(wrapper.findAll('.expense-row')).toHaveLength(1)
     expect(links(wrapper).at(-1)[1]).toBe('Open bucket')
   })
+  it('mentions money carried over from last month', () => {
+    const wrapper = mountPanel({ allocation: { ...dayToDay, carried_over: '300.00' } })
+    expect(wrapper.get('.carried').text()).toBe('Includes +300,00 € carried over from last month')
+    expect(mountPanel({ allocation: dayToDay }).find('.carried').exists()).toBe(false)
+  })
 })

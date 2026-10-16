@@ -3,10 +3,11 @@ import { ref } from 'vue'
 import { useBudgetStore } from '@/stores/budget'
 import { useAction } from '@/composables/useAction'
 import { bucketClass } from '@/utils/colors'
-import { parseAmount, percentage } from '@/utils/money'
+import { isZero, parseAmount, percentage } from '@/utils/money'
 import ColorPicker from './ColorPicker.vue'
 import ConfirmButton from './ConfirmButton.vue'
 import EditableAmount from './EditableAmount.vue'
+import MoneyText from './MoneyText.vue'
 
 const props = defineProps({ month: { type: Object, required: true } })
 
@@ -100,7 +101,12 @@ async function add() {
               "
             />
           </div>
-          <span class="share">{{ Math.round(share(allocation)) }}% of income</span>
+          <span class="share">
+            {{ Math.round(share(allocation)) }}% of income
+            <template v-if="!isZero(allocation.carried_over)">
+              · incl. <MoneyText :amount="allocation.carried_over" signed /> carried over
+            </template>
+          </span>
         </div>
         <div class="bar thin" aria-hidden="true">
           <span class="bar-fill" :style="{ width: `${share(allocation)}%` }"></span>

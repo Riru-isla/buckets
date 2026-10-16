@@ -965,3 +965,18 @@ input[type='checkbox'] {
 .swatch.selected {
   box-shadow: 0 0 0 2px var(--text);
 }
+
+/* Month-end review */
+.close-review .leftover {
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+.close-review .leftover.over {
+  color: var(--danger);
+}
+.close-review .colored-row {
+  border-left-width: 6px;
+}
+.carried {
+  font-size: 0.85rem;
+}

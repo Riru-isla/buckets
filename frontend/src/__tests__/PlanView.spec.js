@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PlanView from '@/views/PlanView.vue'
 import { useBudgetStore } from '@/stores/budget'
 import { useCatalogStore } from '@/stores/catalog'
@@ -7,7 +7,9 @@ import { sampleMonth, testingPinia } from './helpers'
 
 function mountPlan(budgetState = {}) {
   const pinia = testingPinia({ budget: budgetState })
-  const wrapper = mount(PlanView, { global: { plugins: [pinia] } })
+  const wrapper = mount(PlanView, {
+    global: { plugins: [pinia], stubs: { RouterLink: RouterLinkStub } },
+  })
   return { wrapper, budget: useBudgetStore(), catalog: useCatalogStore() }
 }
 
@@ -45,7 +47,9 @@ describe('PlanView', () => {
   it('shows load errors', async () => {
     const pinia = testingPinia()
     useBudgetStore(pinia).loadCurrentMonth.mockRejectedValue(new Error('Network down'))
-    const wrapper = mount(PlanView, { global: { plugins: [pinia] } })
+    const wrapper = mount(PlanView, {
+      global: { plugins: [pinia], stubs: { RouterLink: RouterLinkStub } },
+    })
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe("Couldn't load this month: Network down")
   })

@@ -109,4 +109,11 @@ describe('BucketList', () => {
     await flushPromises()
     expect(wrapper.get('[aria-label="New bucket name"]').element.value).toBe('Savings')
   })
+  it('shows money carried over from last month', () => {
+    const month = sampleMonth()
+    month.allocations[1] = { ...month.allocations[1], carried_over: '-50.00' }
+    const { wrapper } = mountList(month)
+    const shares = wrapper.findAll('.share').map((s) => s.text().replace(/\s+/g, ' '))
+    expect(shares).toEqual(['33% of income', '33% of income · incl. -50,00 € carried over'])
+  })
 })

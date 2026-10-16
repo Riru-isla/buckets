@@ -68,8 +68,11 @@ describe('budget store', () => {
     api.post.mockResolvedValue({ month: sampleMonth({ id: 8, month: 11 }) })
 
     await budget.closeMonth()
+    expect(api.post).toHaveBeenCalledWith('/months/7/close', {})
 
-    expect(api.post).toHaveBeenCalledWith('/months/7/close')
+    budget.month = sampleMonth()
+    await budget.closeMonth({ move_expected_expense_ids: [3] })
+    expect(api.post).toHaveBeenLastCalledWith('/months/7/close', { move_expected_expense_ids: [3] })
     expect(budget.month.id).toBe(8)
   })
 })

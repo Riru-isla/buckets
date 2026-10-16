@@ -20,6 +20,7 @@ export const allocation = ({
     bucket_color: 'teal',
     kind: 'spending',
     amount,
+    carried_over: '0.00',
     spent,
     expected,
     remaining: asAmount(remaining),

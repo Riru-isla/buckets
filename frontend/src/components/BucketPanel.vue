@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { bucketClass } from '@/utils/colors'
+import { isZero } from '@/utils/money'
 import BucketMeter from './BucketMeter.vue'
 import ExpenseRow from './ExpenseRow.vue'
 import MoneyText from './MoneyText.vue'
@@ -25,6 +26,10 @@ const hiddenCount = computed(() => props.expenses.length - latest.value.length)
     :aria-label="allocation.bucket_name"
   >
     <BucketMeter :allocation="allocation" :link="false" />
+
+    <p v-if="!isZero(allocation.carried_over)" class="carried muted">
+      Includes <MoneyText :amount="allocation.carried_over" signed /> carried over from last month
+    </p>
 
     <dl class="panel-stats">
       <div>

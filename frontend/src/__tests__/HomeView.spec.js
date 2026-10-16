@@ -100,12 +100,12 @@ describe('HomeView', () => {
       budget: { month: sampleMonth({ needs_closing: true, allocations: [] }) },
     })
     expect(wrapper.get('.banner').text()).toBe(
-      'October 2026 is over. Close it in Plan to start November.',
+      'October 2026 is over. Review it and start November.',
     )
     expect(wrapper.text()).toContain('No buckets yet.')
     expect(wrapper.find('.carousel').exists()).toBe(false)
     expect(wrapper.findAllComponents(RouterLinkStub).map((l) => l.props('to'))).toEqual([
-      '/plan',
+      '/months/7/close',
       '/plan',
     ])
     wrapper.unmount()

@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { setSessionExpiredHandler } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import BucketView from '@/views/BucketView.vue'
+import CloseMonthView from '@/views/CloseMonthView.vue'
 import ExpenseFormView from '@/views/ExpenseFormView.vue'
 import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
@@ -25,6 +26,12 @@ export const routes = [
     meta: { requiresAuth: true },
   },
   { path: '/plan', name: 'plan', component: PlanView, meta: { requiresAuth: true } },
+  {
+    path: '/months/:id/close',
+    name: 'close-month',
+    component: CloseMonthView,
+    meta: { requiresAuth: true },
+  },
   { path: '/settings', name: 'settings', component: SettingsView, meta: { requiresAuth: true } },
   { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },

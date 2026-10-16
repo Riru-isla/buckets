@@ -56,8 +56,8 @@ function onScroll() {
         </p>
       </header>
 
-      <RouterLink v-if="month.needs_closing" to="/plan" class="banner">
-        {{ monthLabel(month) }} is over. Close it in Plan to start {{ nextMonthName(month) }}.
+      <RouterLink v-if="month.needs_closing" :to="`/months/${month.id}/close`" class="banner">
+        {{ monthLabel(month) }} is over. Review it and start {{ nextMonthName(month) }}.
       </RouterLink>
 
       <p v-if="month.allocations.length === 0" class="card muted">
