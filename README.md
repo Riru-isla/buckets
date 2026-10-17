@@ -26,7 +26,8 @@ Open http://localhost:5173. Ctrl-C stops both servers.
 
 Demo data (development only): `cd backend && bin/rails db:reset` wipes the dev database and reseeds it;
 `bin/rails db:seed` only fills in what is missing. Log in as `demo.owner@example.test` / `password123`
-(stop `bin/dev` first when resetting: a running server keeps the database open).
+(stop `bin/dev` first when resetting: a running server keeps the database open), or
+`bin/rails db:seed:replant` to empty the tables and reseed without stopping the server.
 
 Run the backend tests with `cd backend && bundle exec rspec`. Coverage is enforced (100% lines and branches); the HTML report lands in `backend/coverage/index.html`.
 
@@ -71,6 +72,7 @@ Auth is JWT-based so web and a future iOS app share it:
 | GET/PATCH/DELETE | `/api/v1/recurring_expenses(/:id)` | ✓ | monthly repeats; each new month gets an *expected* copy; delete stops repeating |
 | GET | `/api/v1/savings` | ✓ | savings fund balance + history |
 | POST | `/api/v1/savings/movements` | ✓ | `kind: deposit\|withdrawal, amount, description` |
+| GET | `/api/v1/insights[?month_id=]` | ✓ | a month vs the previous one and the usual (paid expenses only): totals, buckets, categories with trend, what changed and why, tags, month-by-month |
 | GET/POST | `/api/v1/purchases` | ✓ | big things paid outright or in parts: `name, category_id, total_amount, monthly_amount, bucket_id, upfront{amount, source}, first_payment` |
 | GET/PATCH/DELETE | `/api/v1/purchases/:id` | ✓ | with every payment; delete only while nothing is paid |
 | POST | `/api/v1/purchases/:id/payments` | ✓ | extra payment from savings or elsewhere |
