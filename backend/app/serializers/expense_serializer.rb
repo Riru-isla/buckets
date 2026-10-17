@@ -15,6 +15,8 @@ module ExpenseSerializer
       note: expense.note,
       tags: expense.tag_names,
       recurring_expense_id: expense.recurring_expense_id,
+      purchase_id: expense.purchase_id,
+      purchase_name: expense.purchase&.name,
       repeats_monthly: expense.repeats_monthly?,
       created_by: expense.created_by&.display_name
     }

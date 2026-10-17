@@ -28,7 +28,7 @@ class Month < ApplicationRecord
         month.income_entries.create!(income_source: source, expected_amount: source.expected_amount)
       end
       household.recurring_expenses.active.where(bucket: household.buckets.active).find_each do |recurring|
-        recurring.expected_expense_for(month).save!
+        recurring.expected_expense_for(month)&.save!
       end
       month
     end

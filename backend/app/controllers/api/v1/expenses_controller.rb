@@ -1,7 +1,7 @@
 module Api
   module V1
     class ExpensesController < ApplicationController
-      EDITABLE = %i[bucket_id category_id description amount status spent_on note].freeze
+      EDITABLE = %i[bucket_id category_id description amount status spent_on note purchase_id].freeze
 
       # GET /api/v1/expenses[?month_id=&bucket_id=&category_id=&status=&tag=]
       # Defaults to the current open month, newest first (expected ones on top).

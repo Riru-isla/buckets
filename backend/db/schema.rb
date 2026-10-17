@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_17_174619) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_17_175516) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -81,6 +81,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_174619) do
     t.text "note"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "purchase_id"
     t.index "household_id, lower((description)::text)", name: "index_expenses_on_household_description"
     t.index ["bucket_id"], name: "index_expenses_on_bucket_id"
     t.index ["category_id"], name: "index_expenses_on_category_id"
@@ -88,6 +89,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_174619) do
     t.index ["household_id"], name: "index_expenses_on_household_id"
     t.index ["month_id", "bucket_id", "status"], name: "index_expenses_on_month_id_and_bucket_id_and_status"
     t.index ["month_id"], name: "index_expenses_on_month_id"
+    t.index ["purchase_id"], name: "index_expenses_on_purchase_id"
     t.index ["recurring_expense_id"], name: "index_expenses_on_recurring_expense_id"
     t.check_constraint "amount > 0::numeric", name: "expenses_amount_positive"
     t.check_constraint "status = 0 OR spent_on IS NOT NULL", name: "expenses_confirmed_have_date"
@@ -143,6 +145,41 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_174619) do
     t.check_constraint "EXTRACT(day FROM starts_on) = 1::numeric", name: "months_starts_on_first_day"
   end
 
+  create_table "purchase_payments", force: :cascade do |t|
+    t.bigint "purchase_id", null: false
+    t.integer "source", null: false
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.date "paid_on", null: false
+    t.string "description", null: false
+    t.bigint "savings_movement_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["purchase_id"], name: "index_purchase_payments_on_purchase_id"
+    t.index ["savings_movement_id"], name: "index_purchase_payments_on_savings_movement_id"
+    t.check_constraint "amount > 0::numeric", name: "purchase_payments_amount_positive"
+  end
+
+  create_table "purchases", force: :cascade do |t|
+    t.bigint "household_id", null: false
+    t.bigint "category_id", null: false
+    t.string "name", null: false
+    t.decimal "total_amount", precision: 12, scale: 2, null: false
+    t.decimal "paid_amount", precision: 12, scale: 2, default: "0.0", null: false
+    t.decimal "monthly_amount", precision: 12, scale: 2
+    t.bigint "bucket_id"
+    t.date "started_on", null: false
+    t.datetime "completed_at"
+    t.text "note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bucket_id"], name: "index_purchases_on_bucket_id"
+    t.index ["category_id"], name: "index_purchases_on_category_id"
+    t.index ["household_id"], name: "index_purchases_on_household_id"
+    t.check_constraint "monthly_amount IS NULL OR monthly_amount > 0::numeric", name: "purchases_monthly_positive"
+    t.check_constraint "paid_amount >= 0::numeric", name: "purchases_paid_non_negative"
+    t.check_constraint "total_amount > 0::numeric", name: "purchases_total_positive"
+  end
+
   create_table "recurring_expenses", force: :cascade do |t|
     t.bigint "household_id", null: false
     t.bigint "bucket_id", null: false
@@ -153,9 +190,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_174619) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "purchase_id"
     t.index ["bucket_id"], name: "index_recurring_expenses_on_bucket_id"
     t.index ["category_id"], name: "index_recurring_expenses_on_category_id"
     t.index ["household_id"], name: "index_recurring_expenses_on_household_id"
+    t.index ["purchase_id"], name: "index_recurring_expenses_on_purchase_id"
     t.check_constraint "amount > 0::numeric", name: "recurring_expenses_amount_positive"
   end
 
@@ -223,15 +262,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_174619) do
   add_foreign_key "expenses", "categories"
   add_foreign_key "expenses", "households"
   add_foreign_key "expenses", "months"
+  add_foreign_key "expenses", "purchases"
   add_foreign_key "expenses", "recurring_expenses"
   add_foreign_key "expenses", "users", column: "created_by_id"
   add_foreign_key "income_entries", "income_sources"
   add_foreign_key "income_entries", "months"
   add_foreign_key "income_sources", "households"
   add_foreign_key "months", "households"
+  add_foreign_key "purchase_payments", "purchases"
+  add_foreign_key "purchase_payments", "savings_movements"
+  add_foreign_key "purchases", "buckets"
+  add_foreign_key "purchases", "categories"
+  add_foreign_key "purchases", "households"
   add_foreign_key "recurring_expenses", "buckets"
   add_foreign_key "recurring_expenses", "categories"
   add_foreign_key "recurring_expenses", "households"
+  add_foreign_key "recurring_expenses", "purchases"
   add_foreign_key "refresh_tokens", "users"
   add_foreign_key "savings_movements", "buckets"
   add_foreign_key "savings_movements", "households"

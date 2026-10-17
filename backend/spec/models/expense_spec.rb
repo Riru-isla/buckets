@@ -42,6 +42,17 @@ RSpec.describe Expense do
       expect(foreign.errors.attribute_names).to include(:bucket, :category, :month)
     end
 
+    it "can be part of a purchase of the household that is still being paid" do
+      purchase = create(:purchase, household: household)
+      expect(build(:expense, household: household, bucket: bucket, purchase: purchase)).to be_valid
+      expect(build(:expense, household: household, bucket: bucket, purchase: create(:purchase))).not_to be_valid
+
+      purchase.update!(completed_at: Time.current)
+      paid_off = build(:expense, household: household, bucket: bucket, purchase: purchase)
+      expect(paid_off).not_to be_valid
+      expect(paid_off.errors[:purchase]).to include("is already paid off")
+    end
+
     it "rejects removed buckets" do
       bucket.archive!
       expect(build(:expense, household: household, bucket: bucket)).not_to be_valid

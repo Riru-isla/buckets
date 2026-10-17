@@ -34,6 +34,10 @@ Rails.application.routes.draw do
         post :confirm, on: :member
       end
       resources :recurring_expenses, only: %i[index update destroy]
+      resources :purchases, except: %i[new edit] do
+        post :payments, on: :member, action: :pay
+        get :simulation, on: :member
+      end
       resource :savings, only: :show, controller: :savings do
         post :movements, action: :create_movement
       end

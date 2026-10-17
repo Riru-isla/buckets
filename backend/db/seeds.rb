@@ -78,6 +78,18 @@ if month.expenses.none?
   end
 end
 
+# Something already being paid off: part paid before using the app, the rest
+# 300 a month from the Savings bucket (expected this month).
+unless household.purchases.exists?(name: "Revolut loan")
+  Purchases::Create.call(
+    household: household, user: owner, first_payment: "this_month",
+    attributes: { name: "Revolut loan", category_id: household.categories.find_by!(name: "Other").id,
+                  total_amount: "3000.00", monthly_amount: "300.00",
+                  bucket_id: household.buckets.active.find_by!(name: "Savings").id, started_on: month.starts_on.prev_year },
+    upfront: { amount: "1200.00", source: "before_tracking" }
+  )
+end
+
 summary = MonthSerializer.call(month)
 puts "Savings fund: #{Money.format(household.reload.savings_balance)}"
 puts "Demo data ready for #{month.starts_on.strftime('%B %Y')}: log in as demo.owner@example.test / #{PASSWORD}"

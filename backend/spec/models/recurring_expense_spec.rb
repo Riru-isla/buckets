@@ -6,6 +6,7 @@ RSpec.describe RecurringExpense do
 
   it { is_expected.to belong_to(:bucket) }
   it { is_expected.to belong_to(:category) }
+  it { is_expected.to belong_to(:purchase).optional }
   it { is_expected.to have_many(:expenses).dependent(:nullify) }
 
   it "validates amount and description" do
@@ -34,6 +35,21 @@ RSpec.describe RecurringExpense do
     expect(expense).to have_attributes(status: "expected", amount: 10, description: "Netflix", spent_on: nil,
                                        bucket: recurring.bucket, category: recurring.category)
     expect(expense.tag_names).to eq(%w[family tv])
+  end
+
+  describe "for a purchase" do
+    let(:purchase) { create(:purchase, household: household, total_amount: "500.00", paid_amount: "420.00") }
+    let(:payment) { create(:recurring_expense, household: household, purchase: purchase, amount: "200.00") }
+
+    it "expects only what is left as the last payment" do
+      expense = payment.expected_expense_for(household.current_month)
+      expect(expense).to have_attributes(amount: 80, purchase: purchase)
+    end
+
+    it "expects nothing once nothing is left" do
+      purchase.update!(paid_amount: 500)
+      expect(payment.expected_expense_for(household.current_month)).to be_nil
+    end
   end
 
   it "stops repeating" do

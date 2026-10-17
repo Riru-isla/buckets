@@ -6,6 +6,7 @@ class RecurringExpense < ApplicationRecord
   belongs_to :household
   belongs_to :bucket
   belongs_to :category
+  belongs_to :purchase, optional: true
   has_many :expenses, dependent: :nullify
 
   scope :active, -> { where(archived_at: nil) }
@@ -30,10 +31,15 @@ class RecurringExpense < ApplicationRecord
     update!(archived_at: Time.current)
   end
 
+  # The expected copy for a new month. For a purchase the last payment is
+  # only what is left, and nothing is expected once it is paid off.
   def expected_expense_for(month)
+    payment = purchase ? [ amount, purchase.remaining ].min : amount
+    return if payment.zero?
+
     month.expenses.build(
-      household: household, recurring_expense: self, bucket: bucket, category: category,
-      description: description, amount: amount, status: :expected, tag_names: tag_names
+      household: household, recurring_expense: self, purchase: purchase, bucket: bucket, category: category,
+      description: description, amount: payment, status: :expected, tag_names: tag_names
     )
   end
 

@@ -10,6 +10,7 @@ class Expense < ApplicationRecord
   belongs_to :category
   belongs_to :recurring_expense, optional: true
   belongs_to :created_by, class_name: "User", optional: true
+  belongs_to :purchase, optional: true
 
   enum :status, { expected: 0, confirmed: 1 }, validate: true
 
@@ -19,7 +20,8 @@ class Expense < ApplicationRecord
   validates :amount, numericality: { greater_than: 0, less_than: Archivable::MAX_AMOUNT }
   validates :spent_on, presence: true, if: :confirmed?
   validates :note, length: { maximum: 500 }
-  validates_same_household :month, :bucket, :category
+  validates_same_household :month, :bucket, :category, :purchase
+  validate :purchase_not_paid_off, if: -> { purchase && will_save_change_to_purchase_id? }
   validate :month_is_open
   validate :bucket_is_active, if: -> { new_record? || will_save_change_to_bucket_id? }
 
@@ -60,6 +62,10 @@ class Expense < ApplicationRecord
 
   def month_is_open
     errors.add(:month, "is closed and can no longer be changed") if month&.closed?
+  end
+
+  def purchase_not_paid_off
+    errors.add(:purchase, "is already paid off") if purchase.completed?
   end
 
   def bucket_is_active

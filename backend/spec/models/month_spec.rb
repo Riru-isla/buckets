@@ -59,6 +59,14 @@ RSpec.describe Month do
         .to eq([ [ "Netflix", "expected", netflix ] ])
     end
 
+    it "skips a purchase's monthly payment when nothing is left to pay" do
+      purchase = create(:purchase, household: household, total_amount: "100.00", paid_amount: "100.00")
+      create(:recurring_expense, household: household, purchase: purchase, description: "Done")
+      household.current_month.update!(status: :closed)
+
+      expect(described_class.open_for!(household, Date.new(2030, 1, 1)).expenses).to be_empty
+    end
+
     it "snapshots active buckets' monthly amounts as allocations" do
       create(:bucket, household: household, name: "Savings", monthly_amount: "1000.00")
       create(:bucket, household: household, name: "Day to day", monthly_amount: "750.50")

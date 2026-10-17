@@ -59,6 +59,7 @@ module Months
         @month.update!(status: :closed, closed_at: Time.current)
 
         move_to_savings(allocations)
+        settle_purchases
         next_month = Month.open_for!(@month.household, next_start)
         allocations.each { |allocation| carry(allocation, next_month) }
         to_move.each { |expense| expense.update!(month: next_month) }
@@ -131,6 +132,17 @@ module Months
       end
     rescue SavingsMovement::InsufficientFunds => e
       invalid!("Not enough savings to cover the overspending. #{e.message}.")
+    end
+
+    # Adds the closed month's paid purchase payments to each purchase's stored
+    # total (the month is closed already, so they aren't counted twice), and
+    # completes the ones now paid off before the next month expects payments.
+    def settle_purchases
+      paid = @month.expenses.confirmed.where.not(purchase_id: nil).group(:purchase_id).sum(:amount)
+      @month.household.purchases.where(id: paid.keys).find_each do |purchase|
+        purchase.update!(paid_amount: purchase.paid_amount + paid[purchase.id])
+        purchase.complete_if_paid!
+      end
     end
 
     def carry(allocation, next_month)
