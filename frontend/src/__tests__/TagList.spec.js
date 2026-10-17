@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import TagList from '@/components/TagList.vue'
 import { useCatalogStore } from '@/stores/catalog'
-import { testingPinia } from './helpers'
+import { sampleExpense, testingPinia } from './helpers'
 
 const tags = [
   { id: 1, name: 'warhammer', expenses_count: 5 },
@@ -23,7 +23,7 @@ describe('TagList', () => {
     expect(catalog.loadTags).toHaveBeenCalled()
     const rows = wrapper
       .findAll('.tag-name')
-      .map((r) => [r.get('.text-button').text(), r.get('.muted').text()])
+      .map((r) => [r.get('.text-button').text(), r.get('.tag-count').text()])
     expect(rows).toEqual([
       ['warhammer', '5 expenses'],
       ['gift', '1 expense'],
@@ -71,5 +71,62 @@ describe('TagList', () => {
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe('Name has already been taken')
     expect(wrapper.get('[aria-label="New tag name"]').element.value).toBe('gift')
+  })
+  describe('showing the expenses of a tag', () => {
+    const paints = sampleExpense({ id: 7, description: 'Citadel paints', bucket_color: 'violet' })
+    const planned = sampleExpense({
+      id: 8,
+      description: 'Army box',
+      status: 'expected',
+      spent_on: null,
+    })
+
+    it('opens the list under the tag when the count is clicked, and closes it again', async () => {
+      const { wrapper, catalog } = mountList()
+      let respond
+      catalog.tagExpenses.mockReturnValue(new Promise((resolve) => (respond = resolve)))
+      const count = wrapper.get('[aria-label="Show the 5 expenses tagged #warhammer"]')
+      expect(count.attributes('aria-expanded')).toBe('false')
+
+      await count.trigger('click')
+      expect(wrapper.text()).toContain('Loading…')
+      respond([paints, planned])
+      await flushPromises()
+
+      expect(catalog.tagExpenses).toHaveBeenCalledWith(1)
+      expect(count.attributes('aria-expanded')).toBe('true')
+      const rows = wrapper.findAll('.tag-expenses .expense-row')
+      expect(rows.map((r) => r.get('.expense-meta').text().replace(/\s+/g, ' '))).toEqual([
+        'Day to day · Groceries · 16 Oct',
+        'Day to day · Groceries · expected',
+      ])
+      expect(rows[0].classes()).toEqual(expect.arrayContaining(['confirmed', 'bucket-violet']))
+      expect(rows[1].classes()).toContain('expected')
+      expect(rows[0].text()).toContain('40,50 €')
+
+      await count.trigger('click')
+      expect(wrapper.find('.tag-expenses').exists()).toBe(false)
+    })
+
+    it('shows one tag at a time', async () => {
+      const { wrapper, catalog } = mountList()
+      catalog.tagExpenses.mockResolvedValue([paints])
+      await wrapper.get('[aria-label="Show the 5 expenses tagged #warhammer"]').trigger('click')
+      await flushPromises()
+      catalog.tagExpenses.mockResolvedValue([])
+      await wrapper.get('[aria-label="Show the 1 expense tagged #gift"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.findAll('.tag-expenses')).toHaveLength(1)
+      expect(wrapper.get('.tag-expenses').text()).toBe('No expenses have this tag yet.')
+    })
+
+    it('shows loading errors', async () => {
+      const { wrapper, catalog } = mountList()
+      catalog.tagExpenses.mockRejectedValue(new Error('Network down'))
+      await wrapper.get('[aria-label="Show the 1 expense tagged #gift"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('.tag-expenses [role="alert"]').text()).toBe('Network down')
+    })
   })
 })

@@ -69,6 +69,28 @@ RSpec.describe "/api/v1/tags" do
     end
   end
 
+  describe "GET /:id/expenses" do
+    it "lists every expense with the tag across months, newest first" do
+      old = create(:expense, household: household, bucket: bucket, description: "Paints",
+                             spent_on: household.current_month.starts_on + 3, tag_names: %w[warhammer])
+      Months::Close.call(household.current_month, today: household.current_month.starts_on.next_month)
+      recent = create(:expense, household: household, bucket: bucket, description: "Games Workshop",
+                                spent_on: household.current_month.starts_on + 1, tag_names: %w[warhammer gift])
+      create(:expense, household: household, bucket: bucket, description: "Mercadona", tag_names: %w[food])
+      tag = household.tags.find_by!(name: "warhammer")
+
+      get "/api/v1/tags/#{tag.id}/expenses", headers: headers
+
+      expect(json["expenses"].map { it["id"] }).to eq([ recent.id, old.id ])
+      expect(json["expenses"].first).to include("description" => "Games Workshop", "tags" => %w[gift warhammer])
+    end
+
+    it "returns 404 for another household's tag" do
+      get "/api/v1/tags/#{create(:tag).id}/expenses", headers: headers
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "DELETE /:id" do
     it "removes the tag from every expense, keeping the expenses" do
       expense = create(:expense, household: household, bucket: bucket, tag_names: %w[gift])

@@ -45,6 +45,11 @@ export const useCatalogStore = defineStore('catalog', {
       await this.loadTags()
     },
 
+    // Every expense with the tag, across months, newest first.
+    async tagExpenses(id) {
+      return (await api.get(`/tags/${id}/expenses`)).expenses
+    },
+
     // Removes the tag from every expense (the expenses stay).
     async deleteTag(id) {
       await api.delete(`/tags/${id}`)

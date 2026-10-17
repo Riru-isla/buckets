@@ -1058,6 +1058,25 @@ input[type='checkbox'] {
   gap: 10px;
   flex-wrap: wrap;
 }
+.tag-row {
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.tag-row:first-child {
+  border-top: none;
+}
+.tag-rows .row-head {
+  border-top: none;
+  padding: 0;
+}
+.tag-count {
+  font-size: 0.9rem;
+  text-decoration: underline dotted;
+}
+.tag-expenses {
+  margin: 6px 0 4px;
+  padding-left: 4px;
+}
 .tag-name .text-button::before {
   content: '#';
   color: var(--muted);

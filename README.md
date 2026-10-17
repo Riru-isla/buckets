@@ -62,6 +62,7 @@ Auth is JWT-based so web and a future iOS app share it:
 | PATCH/DELETE | `/api/v1/categories/:id` | ✓ | rename/reorder; delete archives |
 | GET/POST | `/api/v1/tags` | ✓ | `{ id, name, expenses_count }`, most used first |
 | PATCH/DELETE | `/api/v1/tags/:id` | ✓ | rename everywhere (merges into an existing name); delete removes it from every expense |
+| GET | `/api/v1/tags/:id/expenses` | ✓ | every expense with the tag, all months, newest first |
 | GET | `/api/v1/expenses` | ✓ | open month by default; filters `month_id, bucket_id, category_id, status, tag` |
 | POST | `/api/v1/expenses` | ✓ | `bucket_id, category_id, description, amount, status (confirmed\|expected), spent_on, note, tags[], repeats_monthly` |
 | GET/PATCH/DELETE | `/api/v1/expenses/:id` | ✓ | only while the month is open |

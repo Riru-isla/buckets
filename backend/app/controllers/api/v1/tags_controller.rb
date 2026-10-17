@@ -22,6 +22,14 @@ module Api
         render json: { tag: serialize(tag, tag.expense_tags.count) }
       end
 
+      # GET /api/v1/tags/:id/expenses -> every expense with the tag, all months, newest first
+      def expenses
+        expenses = current_household.tags.find(params[:id]).expenses
+                                    .includes(:bucket, :category, :tags, :recurring_expense, :created_by, :purchase)
+                                    .newest_first
+        render json: { expenses: expenses.map { |e| ExpenseSerializer.call(e) } }
+      end
+
       # DELETE /api/v1/tags/:id -> removed from every expense; the expenses stay
       def destroy
         current_household.tags.find(params[:id]).remove_everywhere!

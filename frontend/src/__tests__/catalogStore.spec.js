@@ -49,4 +49,10 @@ describe('catalog store', () => {
     expect(api[method]).toHaveBeenCalledWith(...expected)
     expect(api.get).toHaveBeenCalledWith('/tags')
   })
+
+  it('loads the expenses of a tag', async () => {
+    api.get.mockResolvedValueOnce({ expenses: [{ id: 7 }] })
+    expect(await catalog.tagExpenses(1)).toEqual([{ id: 7 }])
+    expect(api.get).toHaveBeenCalledWith('/tags/1/expenses')
+  })
 })
