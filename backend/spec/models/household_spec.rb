@@ -10,6 +10,7 @@ RSpec.describe Household do
   it { is_expected.to have_many(:categories).dependent(:destroy) }
   it { is_expected.to have_many(:tags).dependent(:destroy) }
   it { is_expected.to have_many(:expenses).dependent(:delete_all) }
+  it { is_expected.to have_many(:savings_movements).dependent(:delete_all) }
   it { is_expected.to have_many(:recurring_expenses).dependent(:destroy) }
 
   it "can be destroyed with all its data, including closed months with expenses" do

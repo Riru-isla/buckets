@@ -21,24 +21,30 @@ module Api
       rescue_from(::Months::Close::InvalidInstructions) { |e| render_error(:unprocessable_content, "invalid_close", e.message) }
 
       # POST /api/v1/months/:id/close  -> returns the newly opened month
-      #   { buckets: [{ bucket_id, action: carry_over|to_savings|none, target_bucket_id }],
+      #   { buckets: [{ bucket_id, action: carry_over|to_savings|none }],
       #     move_expected_expense_ids: [...],
       #     plan: { buckets: [{ bucket_id, amount }], incomes: [{ income_source_id, expected_amount }],
       #             new_incomes: [{ name, expected_amount }] } }
       def close
         next_month = ::Months::Close.call(find_month, **close_options)
-        render json: { month: MonthSerializer.call(next_month) }
+        render json: { month: MonthSerializer.call(next_month), savings_balance: savings_balance }
       end
 
       # POST /api/v1/months/:id/close_preview  (same body as close)
       # Returns what the next month would look like; nothing is saved. Ids in
       # the preview are temporary: refer to buckets/income sources by their own ids.
       def close_preview
-        preview = ::Months::Close.preview(find_month, **close_options) { |next_month| MonthSerializer.call(next_month) }
-        render json: { month: preview }
+        preview = ::Months::Close.preview(find_month, **close_options) do |next_month|
+          { month: MonthSerializer.call(next_month), savings_balance: savings_balance }
+        end
+        render json: preview
       end
 
       private
+
+      def savings_balance
+        Money.format(current_household.reload.savings_balance)
+      end
 
       def find_month
         current_household.months.find(params[:id])
@@ -47,7 +53,7 @@ module Api
       def close_options
         plan = params.fetch(:plan, {})
         {
-          leftovers: list(params[:buckets], :bucket_id, :action, :target_bucket_id),
+          leftovers: list(params[:buckets], :bucket_id, :action),
           move_expected_expense_ids: Array(params[:move_expected_expense_ids]),
           plan: {
             buckets: list(plan[:buckets], :bucket_id, :amount),

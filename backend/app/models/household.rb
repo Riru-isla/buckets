@@ -7,6 +7,7 @@ class Household < ApplicationRecord
   # Expenses go first: buckets and categories refuse to be destroyed while used.
   # delete_all skips the closed-month guard (expense_tags cascade in the DB).
   has_many :expenses, dependent: :delete_all
+  has_many :savings_movements, dependent: :delete_all
   has_many :recurring_expenses, dependent: :destroy
   has_many :months, dependent: :destroy
   has_many :buckets, dependent: :destroy

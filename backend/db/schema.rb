@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_16_201517) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_17_174619) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -98,7 +98,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_16_201517) do
     t.string "invite_code", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.decimal "savings_balance", precision: 12, scale: 2, default: "0.0", null: false
     t.index ["invite_code"], name: "index_households_on_invite_code", unique: true
+    t.check_constraint "savings_balance >= 0::numeric", name: "households_savings_balance_non_negative"
   end
 
   create_table "income_entries", force: :cascade do |t|
@@ -168,6 +170,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_16_201517) do
     t.index ["user_id"], name: "index_refresh_tokens_on_user_id"
   end
 
+  create_table "savings_movements", force: :cascade do |t|
+    t.bigint "household_id", null: false
+    t.integer "kind", null: false
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.decimal "balance_after", precision: 12, scale: 2, null: false
+    t.string "description", null: false
+    t.date "occurred_on", null: false
+    t.bigint "month_id"
+    t.bigint "bucket_id"
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bucket_id"], name: "index_savings_movements_on_bucket_id"
+    t.index ["created_by_id"], name: "index_savings_movements_on_created_by_id"
+    t.index ["household_id", "occurred_on", "id"], name: "index_savings_movements_on_household_id_and_occurred_on_and_id"
+    t.index ["household_id"], name: "index_savings_movements_on_household_id"
+    t.index ["month_id"], name: "index_savings_movements_on_month_id"
+    t.check_constraint "amount <> 0::numeric", name: "savings_movements_amount_not_zero"
+  end
+
   create_table "tags", force: :cascade do |t|
     t.bigint "household_id", null: false
     t.string "name", null: false
@@ -211,6 +233,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_16_201517) do
   add_foreign_key "recurring_expenses", "categories"
   add_foreign_key "recurring_expenses", "households"
   add_foreign_key "refresh_tokens", "users"
+  add_foreign_key "savings_movements", "buckets"
+  add_foreign_key "savings_movements", "households"
+  add_foreign_key "savings_movements", "months"
+  add_foreign_key "savings_movements", "users", column: "created_by_id"
   add_foreign_key "tags", "households"
   add_foreign_key "users", "households"
 end

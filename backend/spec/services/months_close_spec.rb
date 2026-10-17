@@ -59,13 +59,18 @@ RSpec.describe Months::Close do
       expect(allocation(october, day_to_day)).to have_attributes(leftover_amount: 300, leftover_action: "carry_over")
     end
 
-    it "moves a leftover to a savings bucket" do
-      november = close(leftovers: [ { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id } ])
+    it "sends a leftover to the savings fund, leaving next month's buckets as usual" do
+      november = close(leftovers: [ { bucket_id: day_to_day.id, action: "to_savings" } ])
 
-      expect(allocation(november, savings)).to have_attributes(amount: 800, carried_over: 300)
+      expect(household.reload.savings_balance).to eq(300)
+      expect(allocation(november, savings)).to have_attributes(amount: 500, carried_over: 0)
       expect(allocation(november, day_to_day)).to have_attributes(amount: 1000, carried_over: 0)
-      expect(allocation(october, day_to_day)).to have_attributes(leftover_action: "to_savings",
-                                                                 leftover_target_bucket_id: savings.id)
+      expect(allocation(october, day_to_day)).to have_attributes(leftover_amount: 300, leftover_action: "to_savings")
+
+      movement = household.savings_movements.sole
+      expect(movement).to have_attributes(kind: "month_leftover", amount: 300, balance_after: 300, month: october,
+                                          bucket: day_to_day, occurred_on: Date.new(2026, 10, 31),
+                                          description: "Leftover from Day to day, October 2026")
     end
 
     it "takes overspending from next month's bucket" do
@@ -73,9 +78,37 @@ RSpec.describe Months::Close do
       expect(allocation(november, fixed)).to have_attributes(amount: 750, carried_over: -50)
     end
 
-    it "covers overspending from savings" do
-      november = close(leftovers: [ { bucket_id: fixed.id, action: "to_savings", target_bucket_id: savings.id } ])
-      expect(allocation(november, savings)).to have_attributes(amount: 450, carried_over: -50)
+    it "covers overspending from the savings fund" do
+      household.update!(savings_balance: 80)
+      close(leftovers: [ { bucket_id: fixed.id, action: "to_savings" } ])
+
+      expect(household.reload.savings_balance).to eq(30)
+      expect(household.savings_movements.sole).to have_attributes(
+        kind: "overspending_cover", amount: -50, balance_after: 30, description: "Covered Fixed overspending, October 2026"
+      )
+    end
+
+    it "uses this month's leftovers to cover this month's overspending, whatever the order" do
+      decisions = [
+        { bucket_id: fixed.id, action: "to_savings" },     # -50
+        { bucket_id: day_to_day.id, action: "to_savings" }, # +300
+        { bucket_id: savings.id, action: "to_savings" }     # +500
+      ]
+      close(leftovers: decisions)
+
+      expect(household.reload.savings_balance).to eq(750)
+      expect(household.savings_movements.order(:id).map { [ it.amount, it.balance_after ] })
+        .to eq([ [ 500, 500 ], [ 300, 800 ], [ -50, 750 ] ])
+    end
+
+    it "refuses to close when savings can't cover the overspending" do
+      household.update!(savings_balance: 20)
+      expect { close(leftovers: [ { bucket_id: fixed.id, action: "to_savings" } ]) }
+        .to raise_error(described_class::InvalidInstructions, /Not enough savings to cover the overspending/)
+
+      expect(october.reload).to be_open
+      expect(household.reload.savings_balance).to eq(20)
+      expect(household.savings_movements).to be_empty
     end
 
     it "never takes a bucket below zero" do
@@ -84,39 +117,18 @@ RSpec.describe Months::Close do
       expect(allocation(november, fixed)).to have_attributes(amount: 0, carried_over: -2050)
     end
 
-    # The combination from the first real try: savings' own leftover is left alone
-    # while other buckets add to and take from savings.
-    it "handles savings being left alone while other buckets move money in and out of it" do
-      spend(savings, "200.00") # 300 left in savings
+    # The combination from the first real try.
+    it "handles a savings bucket left alone while others move money in and out of the fund" do
+      spend(savings, "200.00") # 300 left in the Savings bucket
 
-      november = close(leftovers: [
+      close(leftovers: [
         { bucket_id: savings.id, action: "none" },
-        { bucket_id: fixed.id, action: "to_savings", target_bucket_id: savings.id },
-        { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id }
+        { bucket_id: fixed.id, action: "to_savings" },
+        { bucket_id: day_to_day.id, action: "to_savings" }
       ])
 
-      expect(allocation(november, savings)).to have_attributes(amount: 750, carried_over: 250) # 500 + 300 - 50
-      expect(allocation(november, fixed)).to have_attributes(amount: 800, carried_over: 0)
-      expect(allocation(november, day_to_day)).to have_attributes(amount: 1000, carried_over: 0)
+      expect(household.reload.savings_balance).to eq(250) # 300 - 50
       expect(allocation(october, savings)).to have_attributes(leftover_amount: 300, leftover_action: "none")
-    end
-
-    it "gives the same result whatever order the decisions arrive in" do
-      decisions = [
-        { bucket_id: savings.id, action: "carry_over" },
-        { bucket_id: fixed.id, action: "to_savings", target_bucket_id: savings.id },
-        { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id }
-      ]
-      november = close(leftovers: decisions.reverse)
-      expect(allocation(november, savings)).to have_attributes(amount: 1250, carried_over: 750) # 500 + 500 + 300 - 50
-    end
-
-    it "adds up several leftovers going to the same savings bucket" do
-      november = close(leftovers: [
-        { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id },
-        { bucket_id: savings.id, action: "carry_over" }
-      ])
-      expect(allocation(november, savings)).to have_attributes(amount: 1300, carried_over: 800)
     end
 
     it "leaves leftovers alone with 'none' or when no decision is given" do
@@ -207,19 +219,21 @@ RSpec.describe Months::Close do
   describe ".preview" do
     it "returns the would-be next month and saves nothing" do
       spend(day_to_day, "700.00")
-      options = { today: november_1st, leftovers: [ { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id } ],
+      options = { today: november_1st, leftovers: [ { bucket_id: day_to_day.id, action: "to_savings" } ],
                   plan: { new_incomes: [ { name: "Freelance", expected_amount: "400.00" } ] } }
 
       preview = described_class.preview(october, **options) do |november|
-        { starts_on: november.starts_on, savings: allocation(november, savings).amount, income: november.expected_income }
+        { starts_on: november.starts_on, fund: household.reload.savings_balance, income: november.expected_income }
       end
 
-      expect(preview).to eq(starts_on: november_1st, savings: 800, income: 400)
+      expect(preview).to eq(starts_on: november_1st, fund: 300, income: 400)
       expect(october).to be_open # reloaded by preview
       expect(october.reload).to be_open
       expect(allocation(october, day_to_day).leftover_action).to be_nil
       expect(household.months.count).to eq(1)
       expect(household.income_sources.count).to eq(0)
+      expect(household.reload.savings_balance).to eq(0)
+      expect(household.savings_movements).to be_empty
     end
 
     it "raises the same errors as closing" do
@@ -237,13 +251,6 @@ RSpec.describe Months::Close do
     it "rejects unknown actions" do
       expect { close(leftovers: [ { bucket_id: day_to_day.id, action: "spend_it" } ]) }
         .to raise_error(described_class::InvalidInstructions, /Unknown leftover action/)
-    end
-
-    it "requires a savings bucket of the household as target" do
-      [ nil, "", fixed.id, create(:bucket, :savings).id ].each do |target|
-        expect { close(leftovers: [ { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: target } ]) }
-          .to raise_error(described_class::InvalidInstructions, /savings bucket/)
-      end
     end
 
     it "changes nothing when invalid" do

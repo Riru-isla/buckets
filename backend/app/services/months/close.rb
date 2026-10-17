@@ -6,7 +6,9 @@ module Months
   # month": if the app wasn't used for a while, we start fresh in the current
   # month instead of creating the skipped ones.
   #
-  #   leftovers: [{ bucket_id:, action: "carry_over" | "to_savings" | "none", target_bucket_id: }]
+  #   leftovers: [{ bucket_id:, action: "carry_over" | "to_savings" | "none" }]
+  #              carry_over: add to (or take from) the same bucket next month
+  #              to_savings: send it to the savings fund (or cover overspending from it)
   #              Buckets left out are treated as "none".
   #   move_expected_expense_ids: unpaid expected expenses to move to the next
   #              month. The others stay in the closed month as never paid.
@@ -56,6 +58,7 @@ module Months
         allocations.each { |allocation| record_decision(allocation, instructions[allocation.bucket_id]) }
         @month.update!(status: :closed, closed_at: Time.current)
 
+        move_to_savings(allocations)
         next_month = Month.open_for!(@month.household, next_start)
         allocations.each { |allocation| carry(allocation, next_month) }
         to_move.each { |expense| expense.update!(month: next_month) }
@@ -89,20 +92,15 @@ module Months
 
     def validated_instructions
       bucket_ids = @month.bucket_allocations.pluck(:bucket_id)
-      savings_ids = @month.household.buckets.active.savings.pluck(:id)
 
       @leftovers.to_h do |instruction|
         bucket_id = instruction[:bucket_id].to_i
         action = instruction[:action].to_s
-        target_id = instruction[:target_bucket_id].presence&.to_i
 
         invalid!("Bucket #{bucket_id} is not part of this month") unless bucket_ids.include?(bucket_id)
         invalid!("Unknown leftover action \"#{action}\"") unless BucketAllocation::LEFTOVER_ACTIONS.include?(action)
-        if action == "to_savings" && !savings_ids.include?(target_id)
-          invalid!("Choose a savings bucket to move the leftover to")
-        end
 
-        [ bucket_id, { action: action, target_id: (target_id if action == "to_savings") } ]
+        [ bucket_id, action ]
       end
     end
 
@@ -112,23 +110,33 @@ module Months
       expenses
     end
 
-    def record_decision(allocation, instruction)
+    def record_decision(allocation, action)
       leftover = allocation.leftover
-      action = leftover.zero? || instruction.nil? ? "none" : instruction[:action]
-      allocation.update!(
-        leftover_amount: leftover,
-        leftover_action: action,
-        leftover_target_bucket_id: (instruction[:target_id] if action == "to_savings")
-      )
+      allocation.update!(leftover_amount: leftover, leftover_action: leftover.zero? || action.nil? ? "none" : action)
+    end
+
+    # Leftovers go in before overspending is covered, so this month's
+    # leftovers can pay for this month's overspending.
+    def move_to_savings(allocations)
+      label = @month.starts_on.strftime("%B %Y")
+      allocations.select { it.leftover_action == "to_savings" }.sort_by { -it.leftover_amount }.each do |allocation|
+        leftover = allocation.leftover_amount
+        name = allocation.bucket.name
+        SavingsMovement.record!(
+          household: @month.household, amount: leftover, occurred_on: @month.ends_on,
+          month: @month, bucket: allocation.bucket,
+          kind: leftover.positive? ? :month_leftover : :overspending_cover,
+          description: leftover.positive? ? "Leftover from #{name}, #{label}" : "Covered #{name} overspending, #{label}"
+        )
+      end
+    rescue SavingsMovement::InsufficientFunds => e
+      invalid!("Not enough savings to cover the overspending. #{e.message}.")
     end
 
     def carry(allocation, next_month)
-      target_id = case allocation.leftover_action
-      when "carry_over" then allocation.bucket_id
-      when "to_savings" then allocation.leftover_target_bucket_id
-      else return
-      end
-      next_month.bucket_allocations.find_by!(bucket_id: target_id).receive_carry!(allocation.leftover_amount)
+      return unless allocation.leftover_action == "carry_over"
+
+      next_month.bucket_allocations.find_by!(bucket_id: allocation.bucket_id).receive_carry!(allocation.leftover_amount)
     end
 
     def invalid!(message)

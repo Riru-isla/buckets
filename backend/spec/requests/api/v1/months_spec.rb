@@ -85,25 +85,24 @@ describe "GET /" do
   describe "POST /:id/close_preview" do
     it "shows the next month with the decisions and plan applied, without saving anything" do
       day_to_day = household.buckets.find_by!(name: "Day to day")
-      savings = household.buckets.find_by!(name: "Savings")
       create(:expense, household: household, bucket: day_to_day, amount: "600.00")
 
       travel_to Date.new(2026, 11, 1) do
         post "/api/v1/months/#{october.id}/close_preview", params: {
-          buckets: [ { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id } ],
+          buckets: [ { bucket_id: day_to_day.id, action: "to_savings" } ],
           plan: { new_incomes: [ { name: "Freelance", expected_amount: "300.00" } ] }
         }, headers: auth_headers(user), as: :json
       end
 
       expect(response).to have_http_status(:ok)
       expect(json["month"]).to include("starts_on" => "2026-11-01", "expected_income" => "2700.00",
-                                       "total_allocated" => "2400.00")
-      savings_preview = json.dig("month", "allocations").find { it["bucket_name"] == "Savings" }
-      expect(savings_preview).to include("amount" => "1400.00", "carried_over" => "400.00")
+                                       "total_allocated" => "2000.00")
+      expect(json["savings_balance"]).to eq("400.00")
 
       expect(october.reload).to be_open
       expect(household.months.count).to eq(1)
       expect(household.income_sources.pluck(:name)).to eq(%w[Job])
+      expect(household.reload.savings_balance).to eq(0)
     end
 
     it "reports invalid input like closing does" do
@@ -146,14 +145,15 @@ describe "GET /" do
 
       travel_to Date.new(2026, 11, 1) do
         post "/api/v1/months/#{october.id}/close", params: {
-          buckets: [ { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id },
+          buckets: [ { bucket_id: day_to_day.id, action: "to_savings" },
                      { bucket_id: savings.id, action: "carry_over" } ],
           move_expected_expense_ids: [ car.id ]
         }, headers: auth_headers(user), as: :json
       end
 
+      expect(json["savings_balance"]).to eq("400.00")
       allocations = json.dig("month", "allocations").index_by { it["bucket_name"] }
-      expect(allocations["Savings"]).to include("amount" => "2400.00", "carried_over" => "1400.00",
+      expect(allocations["Savings"]).to include("amount" => "2000.00", "carried_over" => "1000.00",
                                                 "leftover_amount" => nil, "leftover_action" => nil)
       expect(allocations["Day to day"]).to include("amount" => "1000.00", "carried_over" => "0.00",
                                                    "expected" => "25.00")
@@ -161,8 +161,7 @@ describe "GET /" do
 
       get "/api/v1/months/#{october.id}", headers: auth_headers(user)
       closed = json.dig("month", "allocations").index_by { it["bucket_name"] }
-      expect(closed["Day to day"]).to include("leftover_amount" => "400.00", "leftover_action" => "to_savings",
-                                              "leftover_target_bucket_id" => savings.id)
+      expect(closed["Day to day"]).to include("leftover_amount" => "400.00", "leftover_action" => "to_savings")
     end
 
     it "applies the plan for the new month" do
