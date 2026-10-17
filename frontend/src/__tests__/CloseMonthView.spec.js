@@ -29,11 +29,36 @@ const dayToDay = allocation({
 })
 const fixed = allocation({ id: 33, bucket_id: 43, bucket_name: 'Fixed', spent: '1050.00' })
 
+// What the server would answer for November (step 2).
+const novemberPreview = (overrides = {}) =>
+  sampleMonth({
+    id: 999,
+    month: 11,
+    starts_on: '2026-11-01',
+    ends_on: '2026-11-30',
+    expected_income: '3000.00',
+    total_allocated: '3300.00',
+    unallocated: '-300.00',
+    allocations: [
+      {
+        ...savings,
+        spent: '0.00',
+        remaining: '1300.00',
+        free: '1300.00',
+        amount: '1300.00',
+        carried_over: '300.00',
+      },
+      { ...dayToDay, spent: '0.00', remaining: '1000.00', free: '1000.00' },
+    ],
+    ...overrides,
+  })
+
 async function mountReview({ allocations = [savings, dayToDay, fixed], unpaid = [] } = {}) {
   const pinia = testingPinia({
     budget: { month: sampleMonth({ allocations }) },
     expenses: { list: unpaid },
   })
+  useBudgetStore(pinia).previewClose.mockResolvedValue(novemberPreview())
   const wrapper = mount(CloseMonthView, {
     global: { plugins: [pinia], stubs: { RouterLink: RouterLinkStub } },
   })
@@ -41,6 +66,7 @@ async function mountReview({ allocations = [savings, dayToDay, fixed], unpaid = 
   return { wrapper, budget: useBudgetStore(), expenses: useExpensesStore() }
 }
 
+const emptyPlan = { buckets: [], incomes: [], new_incomes: [] }
 const section = (wrapper, name) => wrapper.get(`section[aria-label="${name}"]`)
 const choices = (wrapper, name) =>
   section(wrapper, name)
@@ -115,13 +141,14 @@ describe('CloseMonthView', () => {
     await section(wrapper, 'Day to day').get('[aria-label="Savings bucket"]').setValue(44)
     await wrapper.get('form').trigger('submit')
 
-    expect(budget.closeMonth).toHaveBeenCalledWith({
+    expect(budget.previewClose).toHaveBeenCalledWith({
+      plan: emptyPlan,
       buckets: [{ bucket_id: 42, action: 'to_savings', target_bucket_id: 44 }],
       move_expected_expense_ids: [],
     })
   })
 
-  it('sends the decisions, skipping buckets with nothing left, and goes home', async () => {
+  it('sends the decisions, skipping buckets with nothing left', async () => {
     const { wrapper, budget } = await mountReview()
     await section(wrapper, 'Day to day').findAll('input')[2].setValue(true) // Leave it
     await section(wrapper, 'Fixed').findAll('input')[1].setValue(true) // Cover from savings
@@ -129,14 +156,14 @@ describe('CloseMonthView', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(budget.closeMonth).toHaveBeenCalledWith({
+    expect(budget.previewClose).toHaveBeenCalledWith({
+      plan: emptyPlan,
       buckets: [
         { bucket_id: 42, action: 'none', target_bucket_id: null },
         { bucket_id: 43, action: 'to_savings', target_bucket_id: 41 },
       ],
       move_expected_expense_ids: [],
     })
-    expect(push).toHaveBeenCalledWith('/')
   })
 
   it('moves one-off unpaid expenses by default, not repeating ones', async () => {
@@ -159,7 +186,7 @@ describe('CloseMonthView', () => {
 
     await boxes[1].get('input').setValue(true)
     await wrapper.get('form').trigger('submit')
-    expect(budget.closeMonth.mock.calls[0][0].move_expected_expense_ids).toEqual([1, 2])
+    expect(budget.previewClose.mock.calls[0][0].move_expected_expense_ids).toEqual([1, 2])
   })
 
   it('hides the unpaid section when everything was paid', async () => {
@@ -180,7 +207,8 @@ describe('CloseMonthView', () => {
 
     await wrapper.get('form').trigger('submit')
 
-    expect(budget.closeMonth).toHaveBeenCalledWith({
+    expect(budget.previewClose).toHaveBeenCalledWith({
+      plan: emptyPlan,
       buckets: [
         { bucket_id: 42, action: 'none', target_bucket_id: null },
         { bucket_id: 43, action: 'to_savings', target_bucket_id: 41 },
@@ -204,7 +232,8 @@ describe('CloseMonthView', () => {
       .findAll('input[type="radio"]')
       .forEach((r) => (r.element.checked = false))
     await wrapper.get('form').trigger('submit')
-    expect(budget.closeMonth).toHaveBeenCalledWith({
+    expect(budget.previewClose).toHaveBeenCalledWith({
+      plan: emptyPlan,
       buckets: [{ bucket_id: 42, action: 'none', target_bucket_id: null }],
       move_expected_expense_ids: [],
     })
@@ -212,7 +241,7 @@ describe('CloseMonthView', () => {
 
   it('stays and shows errors when closing fails', async () => {
     const { wrapper, budget } = await mountReview()
-    budget.closeMonth.mockRejectedValue(new Error('Month is already closed'))
+    budget.previewClose.mockRejectedValue(new Error('Month is already closed'))
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe('Month is already closed')
@@ -235,5 +264,129 @@ describe('CloseMonthView', () => {
     expect(wrapper.text()).toContain('Loading…')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe("Couldn't load this month: Network down")
+  })
+
+  describe('step 2: planning the next month', () => {
+    async function toPlan(options) {
+      const mounted = await mountReview(options)
+      await mounted.wrapper.get('form').trigger('submit')
+      await flushPromises()
+      return mounted
+    }
+    const plan = (budget) => budget.previewClose.mock.lastCall[0].plan
+    const plan2 = (wrapper) => wrapper.findComponent({ name: 'NextMonthPlan' })
+
+    it('shows the preview after the leftover step, keeping step 1 out of sight', async () => {
+      const { wrapper } = await toPlan()
+      expect(plan2(wrapper).props('preview').id).toBe(999)
+      expect(plan2(wrapper).props('existingSourceIds')).toEqual([21])
+      expect(plan2(wrapper).props('previousName')).toBe('October 2026')
+      expect(wrapper.get('form.close-review').attributes('style')).toContain('display: none')
+      expect(wrapper.text()).toContain('Start November 2026')
+    })
+
+    it('stays on step 1 when the preview fails', async () => {
+      const { wrapper, budget } = await mountReview()
+      budget.previewClose.mockRejectedValue(new Error('Choose a savings bucket'))
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(plan2(wrapper).exists()).toBe(false)
+      expect(wrapper.get('[role="alert"]').text()).toBe('Choose a savings bucket')
+    })
+
+    it('refreshes the preview with each change', async () => {
+      const { wrapper, budget } = await toPlan()
+      plan2(wrapper).vm.$emit('set-bucket', 42, '900.00')
+      await flushPromises()
+      plan2(wrapper).vm.$emit('set-income', 21, '3200.00')
+      await flushPromises()
+      plan2(wrapper).vm.$emit('add-income', { name: 'Freelance', amount: '400.00' })
+      await flushPromises()
+      plan2(wrapper).vm.$emit('set-new-income', 0, '450.00')
+      await flushPromises()
+
+      expect(plan(budget)).toEqual({
+        buckets: [{ bucket_id: 42, amount: '900.00' }],
+        incomes: [{ income_source_id: 21, expected_amount: '3200.00' }],
+        new_incomes: [{ name: 'Freelance', expected_amount: '450.00' }],
+      })
+      expect(plan2(wrapper).props('newIncomes')).toEqual([{ name: 'Freelance', amount: '450.00' }])
+
+      plan2(wrapper).vm.$emit('remove-income', 0)
+      await flushPromises()
+      expect(plan(budget).new_incomes).toEqual([])
+    })
+
+    it('undoes a change the server refuses, back to the previous value', async () => {
+      const { wrapper, budget } = await toPlan()
+      plan2(wrapper).vm.$emit('set-bucket', 42, '900.00')
+      plan2(wrapper).vm.$emit('set-income', 21, '3200.00')
+      plan2(wrapper).vm.$emit('add-income', { name: 'Freelance', amount: '400.00' })
+      await flushPromises()
+
+      budget.previewClose.mockRejectedValue(new Error('Amount must be greater than or equal to 0'))
+      for (const [event, ...args] of [
+        ['set-bucket', 42, '1.00'],
+        ['set-bucket', 43, '1.00'],
+        ['set-income', 21, '1.00'],
+        ['set-income', 22, '1.00'],
+        ['set-new-income', 0, '1.00'],
+        ['add-income', { name: 'Bad', amount: '1.00' }],
+        ['remove-income', 0],
+      ]) {
+        plan2(wrapper).vm.$emit(event, ...args)
+        await flushPromises()
+      }
+      expect(wrapper.get('[role="alert"]').text()).toBe('Amount must be greater than or equal to 0')
+
+      budget.previewClose.mockResolvedValue(novemberPreview())
+      plan2(wrapper).vm.$emit('set-bucket', 41, '1300.00') // any successful refresh shows the plan state
+      await flushPromises()
+      expect(plan(budget)).toEqual({
+        buckets: [
+          { bucket_id: 41, amount: '1300.00' },
+          { bucket_id: 42, amount: '900.00' },
+        ],
+        incomes: [{ income_source_id: 21, expected_amount: '3200.00' }],
+        new_incomes: [{ name: 'Freelance', expected_amount: '400.00' }],
+      })
+    })
+
+    it('goes back to the leftover step with the choices kept', async () => {
+      const { wrapper } = await toPlan()
+      await wrapper.get('.step-actions button.secondary').trigger('click')
+      expect(plan2(wrapper).exists()).toBe(false)
+      expect(wrapper.get('form.close-review').attributes('style') ?? '').not.toContain(
+        'display: none',
+      )
+      expect(choices(wrapper, 'Day to day')[1]).toEqual(['Move it to Savings', true])
+    })
+
+    it('starts the month with the decisions and the plan, then goes home', async () => {
+      const { wrapper, budget } = await toPlan()
+      plan2(wrapper).vm.$emit('set-bucket', 42, '900.00')
+      await flushPromises()
+      await wrapper.get('.step-actions button:not(.secondary)').trigger('click')
+      await flushPromises()
+
+      expect(budget.closeMonth).toHaveBeenCalledWith({
+        buckets: [
+          { bucket_id: 42, action: 'to_savings', target_bucket_id: 41 },
+          { bucket_id: 43, action: 'carry_over', target_bucket_id: null },
+        ],
+        move_expected_expense_ids: [],
+        plan: { buckets: [{ bucket_id: 42, amount: '900.00' }], incomes: [], new_incomes: [] },
+      })
+      expect(push).toHaveBeenCalledWith('/')
+    })
+
+    it('stays on step 2 and shows errors when starting fails', async () => {
+      const { wrapper, budget } = await toPlan()
+      budget.closeMonth.mockRejectedValue(new Error('Month is already closed'))
+      await wrapper.get('.step-actions button:not(.secondary)').trigger('click')
+      await flushPromises()
+      expect(push).not.toHaveBeenCalled()
+      expect(wrapper.get('[role="alert"]').text()).toBe('Month is already closed')
+    })
   })
 })

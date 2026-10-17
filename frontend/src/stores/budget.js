@@ -49,7 +49,13 @@ export const useBudgetStore = defineStore('budget', {
       this.month = data.month
     },
 
-    // payload: { buckets: [{ bucket_id, action, target_bucket_id }], move_expected_expense_ids }
+    // What closing with this payload would give, without closing anything.
+    async previewClose(payload) {
+      return (await api.post(`/months/${this.month.id}/close_preview`, payload)).month
+    },
+
+    // payload: { buckets: [{ bucket_id, action, target_bucket_id }], move_expected_expense_ids,
+    //            plan: { buckets, incomes, new_incomes } }
     async closeMonth(payload = {}) {
       this.month = (await api.post(`/months/${this.month.id}/close`, payload)).month
     },

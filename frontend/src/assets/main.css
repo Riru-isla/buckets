@@ -980,3 +980,16 @@ input[type='checkbox'] {
 .carried {
   font-size: 0.85rem;
 }
+.step-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.step-actions button {
+  flex: 1;
+}
+.inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}

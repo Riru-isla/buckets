@@ -8,6 +8,7 @@ import { bucketClass } from '@/utils/colors'
 import { monthLabel, nextMonthName } from '@/utils/dates'
 import { isNegative, isZero } from '@/utils/money'
 import MoneyText from '@/components/MoneyText.vue'
+import NextMonthPlan from '@/components/NextMonthPlan.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -100,8 +101,85 @@ function readDecisions(form) {
   }
 }
 
-async function submit(event) {
-  const payload = readDecisions(event.target)
+// Step 2: adjustments for the next month only, sent with the decisions.
+const step = ref('leftovers') // 'leftovers' | 'plan'
+const chosen = ref(null)
+const preview = ref(null)
+const plan = reactive({ buckets: {}, incomes: {}, newIncomes: [] })
+
+const existingSourceIds = computed(() => month.value.income_entries.map((e) => e.income_source_id))
+
+function planPayload() {
+  return {
+    buckets: Object.entries(plan.buckets).map(([id, amount]) => ({
+      bucket_id: Number(id),
+      amount,
+    })),
+    incomes: Object.entries(plan.incomes).map(([id, amount]) => ({
+      income_source_id: Number(id),
+      expected_amount: amount,
+    })),
+    new_incomes: plan.newIncomes.map((i) => ({ name: i.name, expected_amount: i.amount })),
+  }
+}
+
+async function refreshPreview() {
+  preview.value = await budget.previewClose({ ...chosen.value, plan: planPayload() })
+}
+
+async function toPlan(event) {
+  chosen.value = readDecisions(event.target)
+  if (await run(refreshPreview)) step.value = 'plan'
+}
+
+// Applies a change and refreshes the preview; undoes it if the server refuses.
+async function changePlan(apply, undo) {
+  apply()
+  if (!(await run(refreshPreview))) undo()
+}
+
+function setBucket(id, amount) {
+  const before = plan.buckets[id]
+  changePlan(
+    () => (plan.buckets[id] = amount),
+    () => (before === undefined ? delete plan.buckets[id] : (plan.buckets[id] = before)),
+  )
+}
+
+function setIncome(id, amount) {
+  const before = plan.incomes[id]
+  changePlan(
+    () => (plan.incomes[id] = amount),
+    () => (before === undefined ? delete plan.incomes[id] : (plan.incomes[id] = before)),
+  )
+}
+
+function addIncome(income) {
+  changePlan(
+    () => plan.newIncomes.push(income),
+    () => plan.newIncomes.pop(),
+  )
+}
+
+function setNewIncome(index, amount) {
+  const before = plan.newIncomes[index].amount
+  changePlan(
+    () => (plan.newIncomes[index].amount = amount),
+    () => (plan.newIncomes[index].amount = before),
+  )
+}
+
+function removeIncome(index) {
+  const [removed] = plan.newIncomes.splice(index, 1)
+  // Removing can't make the plan invalid, so there's nothing to undo.
+  changePlan(
+    () => {},
+    () => plan.newIncomes.splice(index, 0, removed),
+  )
+}
+
+async function start() {
+  const payload = { ...chosen.value, plan: planPayload() }
   if (await run(() => budget.closeMonth(payload))) router.push('/')
 }
 </script>
@@ -115,8 +193,16 @@ async function submit(event) {
     <p v-else-if="!isCurrent" class="card muted">
       This month is already closed. <RouterLink to="/">Back to this month</RouterLink>
     </p>
-    <form v-else class="stack close-review" autocomplete="off" @submit.prevent="submit">
+    <!-- v-show keeps the choices on screen exactly as they were when going back. -->
+    <form
+      v-else
+      v-show="step === 'leftovers'"
+      class="stack close-review"
+      autocomplete="off"
+      @submit.prevent="toPlan"
+    >
       <header class="page-header">
+        <p class="eyebrow">Step 1 of 2</p>
         <h1>Close {{ monthLabel(month) }}</h1>
         <p class="muted">
           Decide what happens to what's left in each bucket. {{ next }} starts with your usual
@@ -190,10 +276,29 @@ async function submit(event) {
         </label>
       </section>
 
-      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-      <button type="submit" :disabled="busy">
-        Close {{ monthLabel(month) }} and start {{ next }}
-      </button>
+      <p v-if="error && step === 'leftovers'" class="form-error" role="alert">{{ error }}</p>
+      <button type="submit" :disabled="busy">Next: plan {{ next }} →</button>
     </form>
+
+    <template v-if="step === 'plan'">
+      <NextMonthPlan
+        :preview="preview"
+        :existing-source-ids="existingSourceIds"
+        :new-incomes="plan.newIncomes"
+        :previous-name="monthLabel(month)"
+        @set-income="setIncome"
+        @set-new-income="setNewIncome"
+        @add-income="addIncome"
+        @remove-income="removeIncome"
+        @set-bucket="setBucket"
+      />
+      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+      <div class="step-actions">
+        <button type="button" class="secondary" @click="step = 'leftovers'">← Back</button>
+        <button type="button" :disabled="busy" @click="start">
+          Start {{ monthLabel(preview) }}
+        </button>
+      </div>
+    </template>
   </main>
 </template>

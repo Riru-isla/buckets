@@ -63,6 +63,17 @@ describe('budget store', () => {
     expect(budget.month.real_income).toBe('2900.00')
   })
 
+  it('previews closing without changing the current month', async () => {
+    budget.month = sampleMonth()
+    api.post.mockResolvedValue({ month: sampleMonth({ id: 999, month: 11 }) })
+
+    const preview = await budget.previewClose({ plan: { buckets: [] } })
+
+    expect(api.post).toHaveBeenCalledWith('/months/7/close_preview', { plan: { buckets: [] } })
+    expect(preview.id).toBe(999)
+    expect(budget.month.id).toBe(7)
+  })
+
   it('closes the month and switches to the new one', async () => {
     budget.month = sampleMonth()
     api.post.mockResolvedValue({ month: sampleMonth({ id: 8, month: 11 }) })
