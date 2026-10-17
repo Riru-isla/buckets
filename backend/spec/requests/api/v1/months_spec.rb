@@ -82,6 +82,51 @@ describe "GET /" do
     end
   end
 
+  describe "POST /:id/close_preview" do
+    it "shows the next month with the decisions and plan applied, without saving anything" do
+      day_to_day = household.buckets.find_by!(name: "Day to day")
+      savings = household.buckets.find_by!(name: "Savings")
+      create(:expense, household: household, bucket: day_to_day, amount: "600.00")
+
+      travel_to Date.new(2026, 11, 1) do
+        post "/api/v1/months/#{october.id}/close_preview", params: {
+          buckets: [ { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id } ],
+          plan: { new_incomes: [ { name: "Freelance", expected_amount: "300.00" } ] }
+        }, headers: auth_headers(user), as: :json
+      end
+
+      expect(response).to have_http_status(:ok)
+      expect(json["month"]).to include("starts_on" => "2026-11-01", "expected_income" => "2700.00",
+                                       "total_allocated" => "2400.00")
+      savings_preview = json.dig("month", "allocations").find { it["bucket_name"] == "Savings" }
+      expect(savings_preview).to include("amount" => "1400.00", "carried_over" => "400.00")
+
+      expect(october.reload).to be_open
+      expect(household.months.count).to eq(1)
+      expect(household.income_sources.pluck(:name)).to eq(%w[Job])
+    end
+
+    it "reports invalid input like closing does" do
+      post "/api/v1/months/#{october.id}/close_preview",
+           params: { plan: { buckets: [ { bucket_id: 0, amount: "1" } ] } }, headers: auth_headers(user), as: :json
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json.dig("error", "code")).to eq("invalid_close")
+    end
+
+    it "reports validation errors in the plan" do
+      post "/api/v1/months/#{october.id}/close_preview",
+           params: { plan: { new_incomes: [ { name: "", expected_amount: "1" } ] } }, headers: auth_headers(user), as: :json
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json.dig("error", "code")).to eq("validation_failed")
+    end
+
+    it "refuses for a closed month" do
+      closed = create(:month, household: household, starts_on: Date.new(2026, 9, 1))
+      post "/api/v1/months/#{closed.id}/close_preview", headers: auth_headers(user), as: :json
+      expect(json.dig("error", "code")).to eq("month_not_open")
+    end
+  end
+
   describe "POST /:id/close" do
     it "closes the month and returns the new open month" do
       travel_to Date.new(2026, 11, 1) do
@@ -118,6 +163,22 @@ describe "GET /" do
       closed = json.dig("month", "allocations").index_by { it["bucket_name"] }
       expect(closed["Day to day"]).to include("leftover_amount" => "400.00", "leftover_action" => "to_savings",
                                               "leftover_target_bucket_id" => savings.id)
+    end
+
+    it "applies the plan for the new month" do
+      day_to_day = household.buckets.find_by!(name: "Day to day")
+      job = household.income_sources.find_by!(name: "Job")
+
+      travel_to Date.new(2026, 11, 1) do
+        post "/api/v1/months/#{october.id}/close", params: {
+          plan: { buckets: [ { bucket_id: day_to_day.id, amount: "900.00" } ],
+                  incomes: [ { income_source_id: job.id, expected_amount: "2500.00" } ],
+                  new_incomes: [ { name: "Freelance", expected_amount: "300.00" } ] }
+        }, headers: auth_headers(user), as: :json
+      end
+
+      expect(json["month"]).to include("expected_income" => "2800.00", "total_allocated" => "1900.00")
+      expect(json.dig("month", "income_entries").map { it["income_source_name"] }).to eq(%w[Job Freelance])
     end
 
     it "rejects invalid leftover decisions without closing" do

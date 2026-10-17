@@ -21,6 +21,7 @@ Rails.application.routes.draw do
       resources :months, only: %i[index show] do
         get :current, on: :collection
         post :close, on: :member
+        post :close_preview, on: :member
         resources :allocations, only: :update, controller: :bucket_allocations
         resources :income_entries, only: :update
       end

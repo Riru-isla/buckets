@@ -157,6 +157,77 @@ RSpec.describe Months::Close do
     end
   end
 
+  describe "planning the new month" do
+    let!(:job) { create(:income_source, household: household, name: "Job", expected_amount: "3000.00") }
+
+    it "adjusts bucket amounts and expected income for the new month only" do
+      spend(day_to_day, "700.00")
+      november = close(
+        leftovers: [ { bucket_id: day_to_day.id, action: "carry_over" } ],
+        plan: { buckets: [ { bucket_id: day_to_day.id, amount: "1100.00" } ],
+                incomes: [ { income_source_id: job.id.to_s, expected_amount: "3200.00" } ] }
+      )
+
+      expect(allocation(november, day_to_day)).to have_attributes(amount: 1100, carried_over: 300)
+      expect(november.income_entries.find_by!(income_source: job).expected_amount).to eq(3200)
+      expect(day_to_day.reload.monthly_amount).to eq(1000)
+      expect(job.reload.expected_amount).to eq(3000)
+    end
+
+    it "adds new income sources, which also apply to later months" do
+      november = close(plan: { new_incomes: [ { name: "Freelance", expected_amount: "400.00" } ] })
+
+      freelance = household.income_sources.find_by!(name: "Freelance")
+      expect(freelance.expected_amount).to eq(400)
+      expect(november.expected_income).to eq(3400)
+      expect(october.income_entries.where(income_source: freelance)).to be_empty
+    end
+
+    it "rejects unknown buckets or income sources and invalid amounts, changing nothing" do
+      [
+        { buckets: [ { bucket_id: create(:bucket).id, amount: "1.00" } ] },
+        { incomes: [ { income_source_id: create(:income_source).id, expected_amount: "1.00" } ] }
+      ].each do |plan|
+        october.reload # a failed attempt leaves the in-memory record marked closed
+        expect { close(plan: plan) }.to raise_error(described_class::InvalidInstructions, /not part of the new month/)
+      end
+      october.reload
+      expect { close(plan: { buckets: [ { bucket_id: fixed.id, amount: "-5" } ] }) }
+        .to raise_error(ActiveRecord::RecordInvalid)
+      october.reload
+      expect { close(plan: { new_incomes: [ { name: "", expected_amount: "1" } ] }) }
+        .to raise_error(ActiveRecord::RecordInvalid)
+
+      expect(october.reload).to be_open
+      expect(household.months.count).to eq(1)
+      expect(household.income_sources.count).to eq(1)
+    end
+  end
+
+  describe ".preview" do
+    it "returns the would-be next month and saves nothing" do
+      spend(day_to_day, "700.00")
+      options = { today: november_1st, leftovers: [ { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id } ],
+                  plan: { new_incomes: [ { name: "Freelance", expected_amount: "400.00" } ] } }
+
+      preview = described_class.preview(october, **options) do |november|
+        { starts_on: november.starts_on, savings: allocation(november, savings).amount, income: november.expected_income }
+      end
+
+      expect(preview).to eq(starts_on: november_1st, savings: 800, income: 400)
+      expect(october).to be_open # reloaded by preview
+      expect(october.reload).to be_open
+      expect(allocation(october, day_to_day).leftover_action).to be_nil
+      expect(household.months.count).to eq(1)
+      expect(household.income_sources.count).to eq(0)
+    end
+
+    it "raises the same errors as closing" do
+      expect { described_class.preview(october, leftovers: [ { bucket_id: day_to_day.id, action: "x" } ]) { nil } }
+        .to raise_error(described_class::InvalidInstructions)
+    end
+  end
+
   describe "invalid instructions" do
     it "rejects buckets that aren't part of the month" do
       expect { close(leftovers: [ { bucket_id: create(:bucket).id, action: "carry_over" } ]) }

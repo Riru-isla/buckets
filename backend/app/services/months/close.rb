@@ -10,19 +10,39 @@ module Months
   #              Buckets left out are treated as "none".
   #   move_expected_expense_ids: unpaid expected expenses to move to the next
   #              month. The others stay in the closed month as never paid.
+  #   plan:      adjustments for the new month only (defaults are untouched):
+  #              { buckets:     [{ bucket_id:, amount: }],
+  #                incomes:     [{ income_source_id:, expected_amount: }],
+  #                new_incomes: [{ name:, expected_amount: }] }  (these become regular sources)
+  #
+  # Everything happens in one transaction: invalid input changes nothing.
   class Close
     class NotOpen < StandardError; end
     class InvalidInstructions < StandardError; end
 
-    def self.call(month, today: Date.current, leftovers: [], move_expected_expense_ids: [])
-      new(month, today, leftovers, move_expected_expense_ids).call
+    def self.call(month, today: Date.current, leftovers: [], move_expected_expense_ids: [], plan: {})
+      new(month, today, leftovers, move_expected_expense_ids, plan).call
     end
 
-    def initialize(month, today, leftovers, move_expected_expense_ids)
+    # Runs the whole close and yields the would-be next month, then rolls
+    # everything back. Lets the user see exactly what they'll get before
+    # committing. Returns the block's result.
+    def self.preview(month, **options)
+      result = nil
+      Month.transaction do
+        result = yield call(month, **options)
+        raise ActiveRecord::Rollback
+      end
+      month.reload # the rollback undid the database, not the in-memory record
+      result
+    end
+
+    def initialize(month, today, leftovers, move_expected_expense_ids, plan)
       @month = month
       @today = today
       @leftovers = leftovers
       @move_ids = move_expected_expense_ids.map(&:to_i)
+      @plan = plan
     end
 
     def call
@@ -39,11 +59,29 @@ module Months
         next_month = Month.open_for!(@month.household, next_start)
         allocations.each { |allocation| carry(allocation, next_month) }
         to_move.each { |expense| expense.update!(month: next_month) }
+        apply_plan(next_month)
         next_month
       end
     end
 
     private
+
+    def apply_plan(next_month)
+      Array(@plan[:buckets]).each do |change|
+        allocation = next_month.bucket_allocations.find_by(bucket_id: change[:bucket_id].to_i)
+        invalid!("Bucket #{change[:bucket_id]} is not part of the new month") unless allocation
+        allocation.update!(amount: change[:amount])
+      end
+      Array(@plan[:incomes]).each do |change|
+        entry = next_month.income_entries.find_by(income_source_id: change[:income_source_id].to_i)
+        invalid!("Income source #{change[:income_source_id]} is not part of the new month") unless entry
+        entry.update!(expected_amount: change[:expected_amount])
+      end
+      # New sources join the (now open) next month automatically.
+      Array(@plan[:new_incomes]).each do |income|
+        @month.household.income_sources.create!(name: income[:name], expected_amount: income[:expected_amount])
+      end
+    end
 
     def next_start
       [ @month.starts_on.next_month, @today.beginning_of_month ].max
