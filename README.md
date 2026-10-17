@@ -24,8 +24,9 @@ bin/dev      # installs deps if needed, prepares the DB, starts API (:3000) + we
 
 Open http://localhost:5173. Ctrl-C stops both servers.
 
-Demo data (development only, safe to re-run): `cd backend && bin/rails db:seed`, then log in as
-`demo.owner@example.test` / `password123`.
+Demo data (development only): `cd backend && bin/rails db:reset` wipes the dev database and reseeds it;
+`bin/rails db:seed` only fills in what is missing. Log in as `demo.owner@example.test` / `password123`
+(stop `bin/dev` first when resetting: a running server keeps the database open).
 
 Run the backend tests with `cd backend && bundle exec rspec`. Coverage is enforced (100% lines and branches); the HTML report lands in `backend/coverage/index.html`.
 
