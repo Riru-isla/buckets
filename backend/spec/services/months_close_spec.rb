@@ -84,6 +84,33 @@ RSpec.describe Months::Close do
       expect(allocation(november, fixed)).to have_attributes(amount: 0, carried_over: -2050)
     end
 
+    # The combination from the first real try: savings' own leftover is left alone
+    # while other buckets add to and take from savings.
+    it "handles savings being left alone while other buckets move money in and out of it" do
+      spend(savings, "200.00") # 300 left in savings
+
+      november = close(leftovers: [
+        { bucket_id: savings.id, action: "none" },
+        { bucket_id: fixed.id, action: "to_savings", target_bucket_id: savings.id },
+        { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id }
+      ])
+
+      expect(allocation(november, savings)).to have_attributes(amount: 750, carried_over: 250) # 500 + 300 - 50
+      expect(allocation(november, fixed)).to have_attributes(amount: 800, carried_over: 0)
+      expect(allocation(november, day_to_day)).to have_attributes(amount: 1000, carried_over: 0)
+      expect(allocation(october, savings)).to have_attributes(leftover_amount: 300, leftover_action: "none")
+    end
+
+    it "gives the same result whatever order the decisions arrive in" do
+      decisions = [
+        { bucket_id: savings.id, action: "carry_over" },
+        { bucket_id: fixed.id, action: "to_savings", target_bucket_id: savings.id },
+        { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id }
+      ]
+      november = close(leftovers: decisions.reverse)
+      expect(allocation(november, savings)).to have_attributes(amount: 1250, carried_over: 750) # 500 + 500 + 300 - 50
+    end
+
     it "adds up several leftovers going to the same savings bucket" do
       november = close(leftovers: [
         { bucket_id: day_to_day.id, action: "to_savings", target_bucket_id: savings.id },
