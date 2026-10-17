@@ -167,6 +167,49 @@ describe('CloseMonthView', () => {
     expect(wrapper.find('[aria-labelledby="unpaid-title"]').exists()).toBe(false)
   })
 
+  // Regression: after a reload the browser showed the user's earlier choices
+  // (restored without any input event) but the defaults were sent.
+  it('sends what is checked on screen, even if the browser changed it silently', async () => {
+    const { wrapper, budget } = await mountReview({
+      unpaid: [sampleExpense({ id: 1, status: 'expected', description: 'Car repair' })],
+    })
+    const radios = (name) => section(wrapper, name).findAll('input[type="radio"]')
+    radios('Fixed')[1].element.checked = true // Cover it from Savings
+    radios('Day to day')[2].element.checked = true // Leave it
+    wrapper.get('input[name="move"]').element.checked = false
+
+    await wrapper.get('form').trigger('submit')
+
+    expect(budget.closeMonth).toHaveBeenCalledWith({
+      buckets: [
+        { bucket_id: 42, action: 'none', target_bucket_id: null },
+        { bucket_id: 43, action: 'to_savings', target_bucket_id: 41 },
+      ],
+      move_expected_expense_ids: [],
+    })
+  })
+
+  it("groups each bucket's options and tells the browser not to restore them", async () => {
+    const { wrapper } = await mountReview()
+    expect(wrapper.get('form').attributes('autocomplete')).toBe('off')
+    const names = section(wrapper, 'Fixed')
+      .findAll('input[type="radio"]')
+      .map((r) => r.attributes('name'))
+    expect(names).toEqual(['action-43', 'action-43', 'action-43'])
+  })
+
+  it('treats a bucket with nothing checked as "leave it"', async () => {
+    const { wrapper, budget } = await mountReview({ allocations: [dayToDay] })
+    section(wrapper, 'Day to day')
+      .findAll('input[type="radio"]')
+      .forEach((r) => (r.element.checked = false))
+    await wrapper.get('form').trigger('submit')
+    expect(budget.closeMonth).toHaveBeenCalledWith({
+      buckets: [{ bucket_id: 42, action: 'none', target_bucket_id: null }],
+      move_expected_expense_ids: [],
+    })
+  })
+
   it('stays and shows errors when closing fails', async () => {
     const { wrapper, budget } = await mountReview()
     budget.closeMonth.mockRejectedValue(new Error('Month is already closed'))

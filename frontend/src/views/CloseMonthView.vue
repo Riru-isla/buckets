@@ -78,18 +78,30 @@ function options(allocation) {
   ]
 }
 
-async function submit() {
-  const payload = {
+// Builds the request from what is actually checked on screen rather than from
+// component state: browsers can restore form fields on reload without telling
+// Vue, and the user must get exactly what they see.
+function readDecisions(form) {
+  const data = new FormData(form)
+  return {
     buckets: month.value.allocations
       .filter((a) => !isZero(a.remaining))
-      .map((a) => ({
-        bucket_id: a.bucket_id,
-        action: decisions[a.bucket_id].action,
-        target_bucket_id:
-          decisions[a.bucket_id].action === 'to_savings' ? decisions[a.bucket_id].target : null,
-      })),
-    move_expected_expense_ids: moveIds.value,
+      .map((a) => {
+        const action = data.get(`action-${a.bucket_id}`) ?? 'none'
+        // The savings picker only exists when there is more than one savings bucket.
+        const target = data.get(`target-${a.bucket_id}`) ?? savingsFor(a)[0]?.bucket_id
+        return {
+          bucket_id: a.bucket_id,
+          action,
+          target_bucket_id: action === 'to_savings' ? Number(target) : null,
+        }
+      }),
+    move_expected_expense_ids: data.getAll('move').map(Number),
   }
+}
+
+async function submit(event) {
+  const payload = readDecisions(event.target)
   if (await run(() => budget.closeMonth(payload))) router.push('/')
 }
 </script>
@@ -103,7 +115,7 @@ async function submit() {
     <p v-else-if="!isCurrent" class="card muted">
       This month is already closed. <RouterLink to="/">Back to this month</RouterLink>
     </p>
-    <form v-else class="stack close-review" @submit.prevent="submit">
+    <form v-else class="stack close-review" autocomplete="off" @submit.prevent="submit">
       <header class="page-header">
         <h1>Close {{ monthLabel(month) }}</h1>
         <p class="muted">
@@ -139,6 +151,7 @@ async function submit() {
               <input
                 v-model="decisions[allocation.bucket_id].action"
                 type="radio"
+                :name="`action-${allocation.bucket_id}`"
                 :value="option.value"
               />
               {{ option.label }}
@@ -149,6 +162,7 @@ async function submit() {
                 savingsFor(allocation).length > 1
               "
               v-model="decisions[allocation.bucket_id].target"
+              :name="`target-${allocation.bucket_id}`"
               aria-label="Savings bucket"
             >
               <option
@@ -170,7 +184,7 @@ async function submit() {
           own. The rest stay in {{ monthLabel(month) }} as never paid.
         </p>
         <label v-for="expense in unpaid" :key="expense.id" class="inline">
-          <input v-model="moveIds" type="checkbox" :value="expense.id" />
+          <input v-model="moveIds" type="checkbox" name="move" :value="expense.id" />
           {{ expense.description }} · <MoneyText :amount="expense.amount" />
           <span v-if="expense.repeats_monthly" class="muted"> (monthly)</span>
         </label>
