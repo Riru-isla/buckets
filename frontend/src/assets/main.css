@@ -1081,3 +1081,286 @@ input[type='checkbox'] {
   content: '#';
   color: var(--muted);
 }
+
+/* Insights. Chart series colors come from the validated reference palette
+   (dataviz skill): slot 1 blue = spent, slot 2 orange = income. */
+:root {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --deemphasis: #b8c2be;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --deemphasis: #4a5753;
+  }
+}
+.month-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.month-switch-label {
+  font-weight: 600;
+  min-width: 10ch;
+  text-align: center;
+}
+.insights-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  transition: opacity 0.15s;
+}
+.insights-body.refreshing {
+  opacity: 0.55; /* keep the previous render while the next month loads */
+}
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.stat-label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+.stat-value .money {
+  font-variant-numeric: normal; /* proportional figures for standalone numbers */
+}
+.stat-delta,
+.stat-note {
+  font-size: 0.85rem;
+}
+.stat-delta.good {
+  color: var(--success);
+}
+.stat-delta.bad {
+  color: var(--danger);
+}
+.stat-delta.neutral {
+  color: var(--muted);
+}
+.insight-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.insight-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.color-dot.static {
+  cursor: default;
+  box-shadow: none;
+  border: none;
+}
+.insight-meter {
+  position: relative;
+  overflow: visible;
+}
+.meter-tick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text);
+}
+.meter-tick-key {
+  display: inline-block;
+  width: 2px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: middle;
+  background: var(--text);
+}
+.small-text {
+  font-size: 0.85rem;
+}
+.category-figures {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.category-bar {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--bg);
+}
+.category-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--series-1);
+}
+.mini-bars rect {
+  fill: var(--deemphasis);
+}
+.mini-bars rect.current {
+  fill: var(--series-1);
+}
+.changes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.change {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.change h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text);
+  font-size: 1rem;
+}
+.change-amount.up {
+  color: var(--danger);
+}
+.change-amount.down {
+  color: var(--success);
+}
+.change-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+.change-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.insight-table,
+.chart-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.insight-table th,
+.insight-table td,
+.chart-table th,
+.chart-table td {
+  padding: 6px 4px;
+  text-align: right;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.insight-table th:first-child,
+.chart-table th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+.insight-table thead th,
+.chart-table thead th {
+  border-top: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+.monthly-chart {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.monthly-chart svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.monthly-chart .grid line {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.monthly-chart text {
+  fill: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.monthly-chart .bar-spent {
+  fill: var(--series-1);
+}
+.monthly-chart .so-far .bar-spent {
+  opacity: 0.55;
+}
+.monthly-chart .tick-income {
+  stroke: var(--series-2);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.monthly-chart .hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.monthly-chart .hit:focus-visible {
+  outline: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+.monthly-chart .active .bar-spent {
+  filter: brightness(1.15);
+}
+.monthly-chart .active .x-label {
+  fill: var(--text);
+  font-weight: 600;
+}
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.key {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.key-spent {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--series-1);
+}
+.key-income {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--series-2);
+}
+.chart-readout {
+  min-height: 1.5em;
+  font-size: 0.9rem;
+}
+.chart-table summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+}

@@ -49,3 +49,18 @@ export function isNegative(amount) {
 export function isZero(amount) {
   return Number(amount) === 0
 }
+
+const compactFormatter = new Intl.NumberFormat('es-ES', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
+
+// Axis ticks: "0", "500", "1,5 mil" -> kept short with the symbol after.
+export function formatCompact(amount, symbol = '€') {
+  return `${compactFormatter.format(Number(amount))} ${symbol}`
+}
+
+// "1250.50" - "1000.00" -> -1 | 0 | 1 (display decisions only, never stored)
+export function compareAmounts(a, b) {
+  return Math.sign(Number(a) - Number(b))
+}

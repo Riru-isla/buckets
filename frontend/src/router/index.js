@@ -5,6 +5,7 @@ import BucketView from '@/views/BucketView.vue'
 import CloseMonthView from '@/views/CloseMonthView.vue'
 import ExpenseFormView from '@/views/ExpenseFormView.vue'
 import HomeView from '@/views/HomeView.vue'
+import InsightsView from '@/views/InsightsView.vue'
 import LoginView from '@/views/LoginView.vue'
 import PlanView from '@/views/PlanView.vue'
 import PurchaseFormView from '@/views/PurchaseFormView.vue'
@@ -36,6 +37,7 @@ export const routes = [
     component: CloseMonthView,
     meta: { requiresAuth: true },
   },
+  { path: '/insights', name: 'insights', component: InsightsView, meta: { requiresAuth: true } },
   { path: '/savings', name: 'savings', component: SavingsView, meta: { requiresAuth: true } },
   { path: '/purchases', name: 'purchases', component: PurchasesView, meta: { requiresAuth: true } },
   {

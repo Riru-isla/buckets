@@ -27,6 +27,7 @@ describe('App', () => {
       '/',
       '/',
       '/plan',
+      '/insights',
       '/savings',
       '/purchases',
       '/settings',

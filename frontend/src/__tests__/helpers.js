@@ -151,3 +151,111 @@ export const samplePurchase = (overrides = {}) => ({
   ],
   ...overrides,
 })
+
+// An insights report like GET /insights returns for an open October.
+export const sampleInsights = (overrides = {}) => ({
+  month: { id: 11, year: 2026, month: 10, status: 'open', so_far: true },
+  previous: { id: 10, year: 2026, month: 9, status: 'closed' },
+  average_of: 3,
+  totals: {
+    income: '3000.00',
+    spent: '1682.95',
+    previous_spent: '1904.74',
+    average_spent: '2041.32',
+    purchase_payments: '500.00',
+    saved: null,
+    savings_balance: '5634.97',
+  },
+  buckets: [
+    {
+      bucket_id: 41,
+      name: 'Savings',
+      color: 'teal',
+      planned: '1000.00',
+      spent: '500.00',
+      previous_spent: '500.00',
+      average_spent: '366.67',
+    },
+    {
+      bucket_id: 43,
+      name: 'Day to day',
+      color: 'violet',
+      planned: '1000.00',
+      spent: '449.47',
+      previous_spent: '517.72',
+      average_spent: null,
+    },
+  ],
+  categories: [
+    {
+      category_id: 61,
+      name: 'Groceries',
+      spent: '284.15',
+      previous_spent: '382.17',
+      average_spent: '371.00',
+      trend: ['350.00', '380.00', '400.00', '420.00', '382.17', '284.15'],
+    },
+    {
+      category_id: 62,
+      name: 'Hobbies',
+      spent: '76.25',
+      previous_spent: '0.00',
+      average_spent: null,
+      trend: ['0.00', '18.75', '0.00', '271.50', '0.00', '76.25'],
+    },
+  ],
+  changes: [
+    {
+      category_id: 62,
+      name: 'Hobbies',
+      change: '76.25',
+      expenses: [
+        {
+          description: 'Games Workshop',
+          change: '57.50',
+          kind: 'new',
+          times: 1,
+          previous_times: 0,
+        },
+      ],
+    },
+    {
+      category_id: 65,
+      name: 'Utilities',
+      change: '-153.54',
+      expenses: [
+        {
+          description: 'Electricity',
+          change: '-79.91',
+          kind: 'not_paid_yet',
+          times: 0,
+          previous_times: 1,
+        },
+      ],
+    },
+  ],
+  tags: [{ name: 'warhammer', spent: '76.25', previous_spent: '0.00', total: '366.50', months: 6 }],
+  trend: [
+    {
+      id: 10,
+      year: 2026,
+      month: 9,
+      status: 'closed',
+      income: '3000.00',
+      spent: '1904.74',
+      saved: '1095.26',
+      so_far: false,
+    },
+    {
+      id: 11,
+      year: 2026,
+      month: 10,
+      status: 'open',
+      income: '3000.00',
+      spent: '1682.95',
+      saved: null,
+      so_far: true,
+    },
+  ],
+  ...overrides,
+})

@@ -18,6 +18,7 @@ const showQuickAdd = computed(
     <div class="nav-links">
       <RouterLink to="/">This month</RouterLink>
       <RouterLink to="/plan">Plan</RouterLink>
+      <RouterLink to="/insights">Insights</RouterLink>
       <RouterLink to="/savings">Savings</RouterLink>
       <RouterLink to="/purchases">Purchases</RouterLink>
       <RouterLink to="/settings">Settings</RouterLink>
