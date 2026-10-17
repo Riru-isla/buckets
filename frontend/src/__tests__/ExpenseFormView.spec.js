@@ -30,7 +30,7 @@ async function mountForm({
 } = {}) {
   const pinia = testingPinia({
     budget: { month },
-    catalog: { categories, tags: ['food'] },
+    catalog: { categories, tags: [{ id: 1, name: 'food', expenses_count: 3 }] },
     purchases: { list: purchases },
   })
   const expenses = useExpensesStore(pinia)

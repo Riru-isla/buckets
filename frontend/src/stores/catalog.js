@@ -3,7 +3,12 @@ import { api } from '@/api/client'
 
 // Categories and tags used to label expenses.
 export const useCatalogStore = defineStore('catalog', {
+  // tags: [{ id, name, expenses_count }], most used first
   state: () => ({ categories: [], tags: [] }),
+
+  getters: {
+    tagNames: (state) => state.tags.map((t) => t.name),
+  },
 
   actions: {
     async loadCategories() {
@@ -27,6 +32,23 @@ export const useCatalogStore = defineStore('catalog', {
     async archiveCategory(id) {
       await api.delete(`/categories/${id}`)
       await this.loadCategories()
+    },
+
+    async createTag(name) {
+      await api.post('/tags', { name })
+      await this.loadTags()
+    },
+
+    // Renaming to an existing tag's name merges the two.
+    async renameTag(id, name) {
+      await api.patch(`/tags/${id}`, { name })
+      await this.loadTags()
+    },
+
+    // Removes the tag from every expense (the expenses stay).
+    async deleteTag(id) {
+      await api.delete(`/tags/${id}`)
+      await this.loadTags()
     },
   },
 })

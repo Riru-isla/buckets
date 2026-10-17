@@ -60,7 +60,8 @@ Auth is JWT-based so web and a future iOS app share it:
 | PATCH | `/api/v1/months/:month_id/income_entries/:id` | ✓ | `real_amount` (null = not received yet), `expected_amount` (this month only) |
 | GET/POST | `/api/v1/categories` | ✓ | households start with a default set; one category per expense |
 | PATCH/DELETE | `/api/v1/categories/:id` | ✓ | rename/reorder; delete archives |
-| GET | `/api/v1/tags` | ✓ | tag names, most used first |
+| GET/POST | `/api/v1/tags` | ✓ | `{ id, name, expenses_count }`, most used first |
+| PATCH/DELETE | `/api/v1/tags/:id` | ✓ | rename everywhere (merges into an existing name); delete removes it from every expense |
 | GET | `/api/v1/expenses` | ✓ | open month by default; filters `month_id, bucket_id, category_id, status, tag` |
 | POST | `/api/v1/expenses` | ✓ | `bucket_id, category_id, description, amount, status (confirmed\|expected), spent_on, note, tags[], repeats_monthly` |
 | GET/PATCH/DELETE | `/api/v1/expenses/:id` | ✓ | only while the month is open |

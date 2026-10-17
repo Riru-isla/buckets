@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAction } from '@/composables/useAction'
 import CategoryList from '@/components/CategoryList.vue'
 import ConfirmButton from '@/components/ConfirmButton.vue'
+import TagList from '@/components/TagList.vue'
 
 const CURRENCY_SYMBOLS = ['€', '£', '$', '¥']
 
@@ -117,6 +118,7 @@ async function logout() {
     </section>
 
     <CategoryList />
+    <TagList />
 
     <button type="button" class="secondary full" @click="logout">Log out</button>
   </main>

@@ -211,7 +211,7 @@ async function remove() {
       </label>
       <div class="field">
         <span class="field-label">Tags</span>
-        <TagInput v-model="form.tags" :suggestions="catalog.tags" />
+        <TagInput v-model="form.tags" :suggestions="catalog.tagNames" />
       </div>
 
       <label class="inline">

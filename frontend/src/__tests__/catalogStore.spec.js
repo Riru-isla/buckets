@@ -16,7 +16,9 @@ describe('catalog store', () => {
     catalog = useCatalogStore()
     api.get.mockImplementation((path) =>
       Promise.resolve(
-        path === '/tags' ? { tags: ['warhammer'] } : { categories: sampleCategories() },
+        path === '/tags'
+          ? { tags: [{ id: 1, name: 'warhammer', expenses_count: 2 }] }
+          : { categories: sampleCategories() },
       ),
     )
   })
@@ -25,7 +27,8 @@ describe('catalog store', () => {
     await catalog.loadCategories()
     await catalog.loadTags()
     expect(catalog.categories.map((c) => c.name)).toEqual(['Groceries', 'Hobbies', 'Other'])
-    expect(catalog.tags).toEqual(['warhammer'])
+    expect(catalog.tags).toEqual([{ id: 1, name: 'warhammer', expenses_count: 2 }])
+    expect(catalog.tagNames).toEqual(['warhammer'])
   })
 
   it.each([
@@ -36,5 +39,14 @@ describe('catalog store', () => {
     await catalog[action](...args)
     expect(api[method]).toHaveBeenCalledWith(...expected)
     expect(api.get).toHaveBeenCalledWith('/categories')
+  })
+  it.each([
+    ['createTag', ['holidays'], 'post', ['/tags', { name: 'holidays' }]],
+    ['renameTag', [1, 'miniatures'], 'patch', ['/tags/1', { name: 'miniatures' }]],
+    ['deleteTag', [1], 'delete', ['/tags/1']],
+  ])('%s calls the API and reloads tags', async (action, args, method, expected) => {
+    await catalog[action](...args)
+    expect(api[method]).toHaveBeenCalledWith(...expected)
+    expect(api.get).toHaveBeenCalledWith('/tags')
   })
 })

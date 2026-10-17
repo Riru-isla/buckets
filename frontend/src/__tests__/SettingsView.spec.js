@@ -114,6 +114,12 @@ describe('SettingsView', () => {
     expect(useCatalogStore().loadCategories).toHaveBeenCalled()
   })
 
+  it('manages tags', async () => {
+    const { wrapper } = await mountSettings()
+    expect(wrapper.find('#tags-title').exists()).toBe(true)
+    expect(useCatalogStore().loadTags).toHaveBeenCalled()
+  })
+
   it('logs out', async () => {
     const { wrapper, auth } = await mountSettings()
     await wrapper.get('button.full').trigger('click')
