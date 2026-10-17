@@ -1,54 +1,70 @@
-# This file should ensure the existence of records required to run the application in every environment (production,
-# development, test). The code here should be idempotent so that it can be executed at any point in every environment.
-# The data can then be loaded with the bin/rails db:seed command (or created alongside the database with db:setup).
+# Demo data for local development. All people, emails and amounts are fictional.
 #
-# Example:
+# Fresh start (drops the dev database, recreates it and runs this file):
+#   bin/rails db:reset
+# Or on an existing database (only fills in what's missing, safe to re-run):
+#   bin/rails db:seed
 #
-#   ["Action", "Comedy", "Drama", "Horror"].each do |genre_name|
-#     MovieGenre.find_or_create_by!(name: genre_name)
-#   end
-
-# Demo data for local development (all names/emails are fictional).
-# Safe to run repeatedly: it only fills in what's missing.
-#   bin/rails db:seed  ->  log in as demo.owner@example.test / password123
+# Log in as demo.owner@example.test / password123
+# (demo.partner@example.test / password123 is a second member of the same household)
 return unless Rails.env.development?
 
-demo = User.find_by(email: "demo.owner@example.test") ||
-       User.create!(email: "demo.owner@example.test", password: "password123", display_name: "Demo", role: :owner,
-                    household: Household.create!(name: "Demo home"))
-household = demo.household
-month = household.current_month!
+PASSWORD = "password123".freeze
 
-{ "Savings" => [ :savings, "1000.00" ], "Fixed expenses" => [ :spending, "1000.00" ],
-  "Day to day" => [ :spending, "1000.00" ] }.each do |name, (kind, amount)|
-  household.buckets.active.find_by(name: name) || household.buckets.create!(name: name, kind: kind, monthly_amount: amount)
+owner = User.find_by(email: "demo.owner@example.test") ||
+        User.create!(email: "demo.owner@example.test", password: PASSWORD, display_name: "Demo", role: :owner,
+                     household: Household.create!(name: "Demo home"))
+household = owner.household
+User.find_by(email: "demo.partner@example.test") ||
+  User.create!(email: "demo.partner@example.test", password: PASSWORD, display_name: "Partner", role: :member,
+               household: household)
+
+month = household.current_month!
+# Day N of the open month, never in the future (so seeding mid-month looks real).
+day = ->(n) { [ month.starts_on + (n - 1), Date.current ].min }
+
+# 3000 of income split into three buckets of 1000.
+{ "Savings" => [ :savings, "teal" ], "Fixed expenses" => [ :spending, "blue" ],
+  "Day to day" => [ :spending, "violet" ] }.each do |name, (kind, color)|
+  household.buckets.active.find_by(name: name) ||
+    household.buckets.create!(name: name, kind: kind, monthly_amount: "1000.00", color: color)
 end
-household.income_sources.active.find_by(name: "Main job") ||
-  household.income_sources.create!(name: "Main job", expected_amount: "3000.00")
+
+job = household.income_sources.active.find_by(name: "Main job") ||
+      household.income_sources.create!(name: "Main job", expected_amount: "3000.00")
+salary = job.current_entry
+salary.update!(real_amount: "3000.00") if salary.real_amount.nil? # payday was the 1st
 
 if month.expenses.none?
   buckets = household.buckets.active.index_by(&:name)
   categories = household.categories.active.index_by(&:name)
-  day = ->(n) { [ month.starts_on + (n - 1), Date.current ].min }
 
   [
-    # bucket, category, description, amount, day of month, tags, status, repeats
-    [ "Fixed expenses", "Housing", "Rent", "850.00", 1, [], :confirmed, true ],
-    [ "Fixed expenses", "Subscriptions", "Netflix", "12.99", 3, %w[tv], :confirmed, true ],
-    [ "Fixed expenses", "Subscriptions", "Spotify", "10.99", 5, %w[music], :confirmed, true ],
-    [ "Fixed expenses", "Utilities", "Electricity", "64.20", nil, [], :expected, true ],
-    [ "Fixed expenses", "Utilities", "Internet & phone", "45.00", nil, [], :expected, true ],
-    [ "Day to day", "Groceries", "Mercadona", "62.35", 2, %w[weekly], :confirmed, false ],
-    [ "Day to day", "Dining out", "Lunch with friends", "28.50", 4, [], :confirmed, false ],
-    [ "Day to day", "Transport", "Metro card top-up", "20.00", 6, [], :confirmed, false ],
-    [ "Day to day", "Groceries", "Mercadona", "48.90", 9, %w[weekly], :confirmed, false ],
-    [ "Day to day", "Hobbies", "Games Workshop", "57.50", 11, %w[warhammer], :confirmed, false ],
-    [ "Day to day", "Hobbies", "Citadel paints", "18.75", 13, %w[warhammer], :confirmed, false ],
-    [ "Day to day", "Groceries", "Mercadona", "71.10", 16, %w[weekly], :confirmed, false ],
-    [ "Savings", "Other", "Transfer to savings account", "500.00", 1, [], :confirmed, true ]
+    # bucket,          category,        description,              amount,  day, tags,          status,     repeats
+    # Fixed expenses: 8 of them, so the panel shows "See all"; three bills not paid yet.
+    [ "Fixed expenses", "Housing",       "Rent",                   "650.00",  1, [],             :confirmed, true ],
+    [ "Fixed expenses", "Health",        "Gym",                     "35.00",  2, %w[sport],      :confirmed, true ],
+    [ "Fixed expenses", "Subscriptions", "Netflix",                 "12.99",  3, %w[tv],         :confirmed, true ],
+    [ "Fixed expenses", "Housing",       "Home insurance",          "22.50",  4, %w[insurance],  :confirmed, true ],
+    [ "Fixed expenses", "Subscriptions", "Spotify",                 "10.99",  5, %w[music],      :confirmed, true ],
+    [ "Fixed expenses", "Utilities",     "Electricity",             "64.20", nil, [],            :expected,  true ],
+    [ "Fixed expenses", "Utilities",     "Internet & phone",        "45.00", nil, [],            :expected,  true ],
+    [ "Fixed expenses", "Utilities",     "Water",                   "28.40", nil, [],            :expected,  true ],
+    # Savings: the monthly transfer.
+    [ "Savings",        "Other",         "Transfer to savings account", "500.00", 1, [],         :confirmed, true ],
+    # Day to day: everyday spending.
+    [ "Day to day",     "Groceries",     "Mercadona",               "62.35",  2, %w[weekly],     :confirmed, false ],
+    [ "Day to day",     "Dining out",    "Lunch with friends",      "28.50",  4, [],             :confirmed, false ],
+    [ "Day to day",     "Transport",     "Metro card top-up",       "20.00",  6, [],             :confirmed, false ],
+    [ "Day to day",     "Groceries",     "Mercadona",               "48.90",  9, %w[weekly],     :confirmed, false ],
+    [ "Day to day",     "Hobbies",       "Games Workshop",          "57.50", 11, %w[warhammer],  :confirmed, false ],
+    [ "Day to day",     "Health",        "Pharmacy",                "14.80", 12, [],             :confirmed, false ],
+    [ "Day to day",     "Hobbies",       "Citadel paints",          "18.75", 13, %w[warhammer],  :confirmed, false ],
+    [ "Day to day",     "Leisure",       "Cinema",                  "17.00", 15, %w[friends],    :confirmed, false ],
+    [ "Day to day",     "Groceries",     "Mercadona",               "71.10", 16, %w[weekly],     :confirmed, false ]
   ].each do |bucket, category, description, amount, day_of_month, tags, status, repeats|
     Expenses::Create.call(
-      household: household, user: demo, repeats_monthly: repeats,
+      household: household, user: owner, repeats_monthly: repeats,
       attributes: { bucket: buckets.fetch(bucket), category: categories.fetch(category), description: description,
                     amount: amount, status: status, tag_names: tags,
                     spent_on: (day.call(day_of_month) if status == :confirmed) }
@@ -56,4 +72,8 @@ if month.expenses.none?
   end
 end
 
-puts "Demo data ready: demo.owner@example.test (#{month.expenses.count} expenses in #{month.starts_on.strftime('%B %Y')})"
+summary = MonthSerializer.call(month)
+puts "Demo data ready for #{month.starts_on.strftime('%B %Y')}: log in as demo.owner@example.test / #{PASSWORD}"
+summary[:allocations].each do |a|
+  puts format("  %-15s %8s planned, %8s spent, %8s still expected", a[:bucket_name], a[:amount], a[:spent], a[:expected])
+end
