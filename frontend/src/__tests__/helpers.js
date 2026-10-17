@@ -113,3 +113,41 @@ export function testingPinia(initialState = {}) {
 export function jsonResponse(status, body) {
   return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) }
 }
+
+export const samplePurchase = (overrides = {}) => ({
+  id: 1,
+  name: 'iPhone',
+  category_id: 64,
+  category_name: 'Shopping',
+  total_amount: '1300.00',
+  paid_amount: '300.00',
+  remaining: '1000.00',
+  monthly_amount: '200.00',
+  bucket_id: 41,
+  bucket_name: 'Savings',
+  bucket_color: 'teal',
+  started_on: '2026-10-17',
+  paid_off: false,
+  payments_left: 5,
+  last_payment_month: '2027-03-01',
+  note: null,
+  payments: [
+    {
+      kind: 'bucket',
+      status: 'expected',
+      amount: '200.00',
+      date: '2026-10-01',
+      description: 'iPhone payment',
+      bucket_name: 'Savings',
+      bucket_color: 'teal',
+    },
+    {
+      kind: 'savings',
+      status: 'paid',
+      amount: '300.00',
+      date: '2026-10-17',
+      description: 'Upfront payment',
+    },
+  ],
+  ...overrides,
+})

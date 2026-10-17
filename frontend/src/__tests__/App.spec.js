@@ -23,7 +23,15 @@ describe('App', () => {
   it('shows the navigation and the quick-add button when logged in', () => {
     path = '/plan'
     const wrapper = mountApp(sampleUser())
-    expect(links(wrapper)).toEqual(['/', '/', '/plan', '/savings', '/settings', '/expenses/new'])
+    expect(links(wrapper)).toEqual([
+      '/',
+      '/',
+      '/plan',
+      '/savings',
+      '/purchases',
+      '/settings',
+      '/expenses/new',
+    ])
     expect(wrapper.get('.fab').text()).toBe('+ Expense')
   })
 

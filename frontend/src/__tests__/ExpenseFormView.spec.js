@@ -6,7 +6,13 @@ import { useCatalogStore } from '@/stores/catalog'
 import { useExpensesStore } from '@/stores/expenses'
 import { rememberBucket } from '@/utils/preferences'
 import { todayISO } from '@/utils/dates'
-import { sampleCategories, sampleExpense, sampleMonth, testingPinia } from './helpers'
+import {
+  sampleCategories,
+  sampleExpense,
+  sampleMonth,
+  samplePurchase,
+  testingPinia,
+} from './helpers'
 
 const push = vi.fn()
 let route = { params: {}, query: {} }
@@ -16,8 +22,17 @@ vi.mock('vue-router', async (importOriginal) => ({
   useRouter: () => ({ push }),
 }))
 
-async function mountForm({ month = sampleMonth(), categories = sampleCategories(), expense } = {}) {
-  const pinia = testingPinia({ budget: { month }, catalog: { categories, tags: ['food'] } })
+async function mountForm({
+  month = sampleMonth(),
+  categories = sampleCategories(),
+  expense,
+  purchases = [],
+} = {}) {
+  const pinia = testingPinia({
+    budget: { month },
+    catalog: { categories, tags: ['food'] },
+    purchases: { list: purchases },
+  })
   const expenses = useExpensesStore(pinia)
   if (expense) expenses.fetch.mockResolvedValue(expense)
   const wrapper = mount(ExpenseFormView, {
@@ -103,6 +118,7 @@ describe('ExpenseFormView', () => {
         bucket_id: 42,
         category_id: 61,
         tags: ['weekly'],
+        purchase_id: null,
         note: 'big shop',
         status: 'confirmed',
         spent_on: '2026-10-03',
@@ -214,6 +230,39 @@ describe('ExpenseFormView', () => {
         await flushPromises()
         expect(input(wrapper, 'Category').element.value).toBe('63')
       })
+    })
+  })
+
+  describe('part of a purchase', () => {
+    const iphone = samplePurchase()
+    const drums = samplePurchase({ id: 2, name: 'E-drum kit', paid_off: true })
+
+    it('offers purchases still being paid, and links the expense to one', async () => {
+      const { wrapper, expenses } = await mountForm({ purchases: [iphone, drums] })
+      const options = input(wrapper, 'Part of a purchase')
+        .findAll('option')
+        .map((o) => o.text())
+      expect(options).toEqual(['No', 'iPhone'])
+
+      await fillBasics(wrapper)
+      await input(wrapper, 'Part of a purchase').setValue(1)
+      await wrapper.get('form').trigger('submit')
+      expect(expenses.create).toHaveBeenCalledWith(expect.objectContaining({ purchase_id: 1 }))
+    })
+
+    it('is hidden when there is nothing to pay off', async () => {
+      const { wrapper } = await mountForm({ purchases: [drums] })
+      expect(field(wrapper, 'Part of a purchase')).toBeUndefined()
+    })
+
+    it('keeps showing the paid off purchase an existing expense belongs to', async () => {
+      route = { params: { id: '51' }, query: {} }
+      const { wrapper } = await mountForm({
+        purchases: [iphone, drums],
+        expense: sampleExpense({ purchase_id: 2 }),
+      })
+      expect(input(wrapper, 'Part of a purchase').element.value).toBe('2')
+      expect(input(wrapper, 'Part of a purchase').findAll('option')).toHaveLength(3)
     })
   })
 

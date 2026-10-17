@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useBudgetStore } from '@/stores/budget'
 import { useCatalogStore } from '@/stores/catalog'
 import { useExpensesStore } from '@/stores/expenses'
+import { usePurchasesStore } from '@/stores/purchases'
 import { useAction } from '@/composables/useAction'
 import { todayISO } from '@/utils/dates'
 import { parseAmount } from '@/utils/money'
@@ -16,6 +17,7 @@ const router = useRouter()
 const budget = useBudgetStore()
 const catalog = useCatalogStore()
 const expenses = useExpensesStore()
+const purchases = usePurchasesStore()
 const { busy, error, run } = useAction()
 
 const expenseId = computed(() => (route.params.id ? Number(route.params.id) : null))
@@ -29,6 +31,7 @@ const form = reactive({
   description: '',
   bucket_id: null,
   category_id: null,
+  purchase_id: null,
   tags: [],
   paid: true,
   spent_on: todayISO(),
@@ -38,11 +41,20 @@ const form = reactive({
 
 // Only read once the month has loaded (form or defaults).
 const buckets = computed(() => budget.month.allocations)
+// Purchases still being paid, plus the one this expense already belongs to.
+const purchaseOptions = computed(() =>
+  purchases.list.filter((p) => !p.paid_off || p.id === original.value?.purchase_id),
+)
 const bucketIds = computed(() => buckets.value.map((a) => a.bucket_id))
 
 onMounted(async () => {
   loadFailed.value = !(await run(async () => {
-    await Promise.all([budget.loadCurrentMonth(), catalog.loadCategories(), catalog.loadTags()])
+    await Promise.all([
+      budget.loadCurrentMonth(),
+      catalog.loadCategories(),
+      catalog.loadTags(),
+      purchases.load(),
+    ])
     if (expenseId.value) fillFrom(await expenses.fetch(expenseId.value))
     else setDefaults()
   }))
@@ -60,6 +72,7 @@ function fillFrom(expense) {
     paid: expense.status === 'confirmed',
     spent_on: expense.spent_on ?? todayISO(),
     note: expense.note ?? '',
+    purchase_id: expense.purchase_id,
     repeats_monthly: expense.repeats_monthly,
   })
 }
@@ -111,6 +124,7 @@ async function submit() {
     bucket_id: form.bucket_id,
     category_id: form.category_id,
     tags: form.tags,
+    purchase_id: form.purchase_id,
     note: form.note.trim() || null,
     status: form.paid ? 'confirmed' : 'expected',
     spent_on: form.paid ? form.spent_on : null,
@@ -183,6 +197,15 @@ async function remove() {
         <select v-model="form.category_id" @change="touched.category = true">
           <option v-for="category in catalog.categories" :key="category.id" :value="category.id">
             {{ category.name }}
+          </option>
+        </select>
+      </label>
+      <label v-if="purchaseOptions.length">
+        Part of a purchase <span class="muted">(optional)</span>
+        <select v-model="form.purchase_id">
+          <option :value="null">No</option>
+          <option v-for="purchase in purchaseOptions" :key="purchase.id" :value="purchase.id">
+            {{ purchase.name }}
           </option>
         </select>
       </label>

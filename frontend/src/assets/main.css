@@ -140,6 +140,11 @@ a {
 .nav-links {
   display: flex;
   gap: 14px;
+  /* Six links don't fit a phone: scroll sideways instead of wrapping. */
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  min-width: 0;
 }
 .nav-links a {
   color: var(--muted);
@@ -1021,4 +1026,29 @@ input[type='checkbox'] {
 }
 .movement.colored-row {
   padding-left: 10px;
+}
+
+/* Purchases */
+.purchase-card {
+  color: var(--text);
+  text-decoration: none;
+}
+.purchase-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.purchase-figures {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bar-fill.done {
+  background: var(--success);
+}
+.simulation {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 10px 12px;
 }

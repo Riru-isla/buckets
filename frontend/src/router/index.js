@@ -7,6 +7,9 @@ import ExpenseFormView from '@/views/ExpenseFormView.vue'
 import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
 import PlanView from '@/views/PlanView.vue'
+import PurchaseFormView from '@/views/PurchaseFormView.vue'
+import PurchasesView from '@/views/PurchasesView.vue'
+import PurchaseView from '@/views/PurchaseView.vue'
 import RegisterView from '@/views/RegisterView.vue'
 import SavingsView from '@/views/SavingsView.vue'
 import SettingsView from '@/views/SettingsView.vue'
@@ -34,6 +37,19 @@ export const routes = [
     meta: { requiresAuth: true },
   },
   { path: '/savings', name: 'savings', component: SavingsView, meta: { requiresAuth: true } },
+  { path: '/purchases', name: 'purchases', component: PurchasesView, meta: { requiresAuth: true } },
+  {
+    path: '/purchases/new',
+    name: 'new-purchase',
+    component: PurchaseFormView,
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/purchases/:id',
+    name: 'purchase',
+    component: PurchaseView,
+    meta: { requiresAuth: true },
+  },
   { path: '/settings', name: 'settings', component: SettingsView, meta: { requiresAuth: true } },
   { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },

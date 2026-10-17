@@ -67,6 +67,12 @@ Auth is JWT-based so web and a future iOS app share it:
 | POST | `/api/v1/expenses/:id/confirm` | ✓ | mark an expected expense as paid (`amount`, `spent_on` optional) |
 | GET | `/api/v1/expenses/suggestion?description=` | ✓ | bucket/category/tags used last time for that description |
 | GET/PATCH/DELETE | `/api/v1/recurring_expenses(/:id)` | ✓ | monthly repeats; each new month gets an *expected* copy; delete stops repeating |
+| GET | `/api/v1/savings` | ✓ | savings fund balance + history |
+| POST | `/api/v1/savings/movements` | ✓ | `kind: deposit\|withdrawal, amount, description` |
+| GET/POST | `/api/v1/purchases` | ✓ | big things paid outright or in parts: `name, category_id, total_amount, monthly_amount, bucket_id, upfront{amount, source}, first_payment` |
+| GET/PATCH/DELETE | `/api/v1/purchases/:id` | ✓ | with every payment; delete only while nothing is paid |
+| POST | `/api/v1/purchases/:id/payments` | ✓ | extra payment from savings or elsewhere |
+| GET | `/api/v1/purchases/:id/simulation?extra=` | ✓ | what an extra payment would change |
 
 The month payload includes `expected_income`, `real_income`, `total_allocated` and `unallocated` (expected income − allocations), plus `total_spent`, `total_expected_expenses` and `left_to_spend`. Each allocation has `spent`, `expected`, `remaining` and `free` (remaining minus still-expected expenses).
 
