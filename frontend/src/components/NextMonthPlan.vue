@@ -16,6 +16,8 @@ const props = defineProps({
   existingSourceIds: { type: Array, required: true },
   newIncomes: { type: Array, required: true },
   previousName: { type: String, required: true },
+  // The savings fund once this close is applied.
+  savingsAfter: { type: String, required: true },
 })
 const emit = defineEmits([
   'set-income',
@@ -58,6 +60,9 @@ function add() {
     </header>
 
     <MonthSummary :month="preview" />
+    <p class="card savings-after">
+      Savings fund after closing: <strong><MoneyText :amount="savingsAfter" /></strong>
+    </p>
 
     <section class="card" aria-labelledby="plan-income-title">
       <h2 id="plan-income-title">Income</h2>

@@ -993,3 +993,32 @@ input[type='checkbox'] {
   align-items: center;
   gap: 12px;
 }
+
+/* Savings */
+.savings-link {
+  align-self: flex-start;
+  margin-top: 4px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px dashed var(--border);
+}
+.savings-after {
+  font-size: 1rem;
+}
+.choice.segmented {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.movement.colored-row {
+  padding-left: 10px;
+}

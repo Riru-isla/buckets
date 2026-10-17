@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useBudgetStore } from '@/stores/budget'
 import { useExpensesStore } from '@/stores/expenses'
+import { useSavingsStore } from '@/stores/savings'
 import { useAction } from '@/composables/useAction'
 import { monthLabel, nextMonthName } from '@/utils/dates'
 import { bucketClass } from '@/utils/colors'
@@ -12,12 +13,15 @@ import MoneyText from '@/components/MoneyText.vue'
 
 const budget = useBudgetStore()
 const expenses = useExpensesStore()
+const savings = useSavingsStore()
 const { error, run } = useAction()
 
 const carousel = ref(null)
 const active = ref(0)
 
-onMounted(() => run(() => Promise.all([budget.loadCurrentMonth(), expenses.load()])))
+onMounted(() =>
+  run(() => Promise.all([budget.loadCurrentMonth(), expenses.load(), savings.load()])),
+)
 
 const month = computed(() => budget.month)
 const expensesByBucket = computed(() => Object.groupBy(expenses.list, (e) => e.bucket_id))
@@ -54,6 +58,9 @@ function onScroll() {
             · <MoneyText :amount="month.total_expected_expenses" /> still expected</template
           >
         </p>
+        <RouterLink v-if="savings.balance !== null" to="/savings" class="savings-link">
+          Savings fund: <MoneyText :amount="savings.balance" />
+        </RouterLink>
       </header>
 
       <RouterLink v-if="month.needs_closing" :to="`/months/${month.id}/close`" class="banner">

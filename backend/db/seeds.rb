@@ -35,6 +35,12 @@ job = household.income_sources.active.find_by(name: "Main job") ||
 salary = job.current_entry
 salary.update!(real_amount: "3000.00") if salary.real_amount.nil? # payday was the 1st
 
+# Money already saved before using the app, so the savings fund isn't empty.
+if household.savings_movements.none?
+  SavingsMovement.record!(household: household, kind: :deposit, amount: "1200.00", created_by: owner,
+                          description: "Savings before using Buckets", occurred_on: month.starts_on)
+end
+
 if month.expenses.none?
   buckets = household.buckets.active.index_by(&:name)
   categories = household.categories.active.index_by(&:name)
@@ -73,6 +79,7 @@ if month.expenses.none?
 end
 
 summary = MonthSerializer.call(month)
+puts "Savings fund: #{Money.format(household.reload.savings_balance)}"
 puts "Demo data ready for #{month.starts_on.strftime('%B %Y')}: log in as demo.owner@example.test / #{PASSWORD}"
 summary[:allocations].each do |a|
   puts format("  %-15s %8s planned, %8s spent, %8s still expected", a[:bucket_name], a[:amount], a[:spent], a[:expected])

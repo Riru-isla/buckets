@@ -17,7 +17,7 @@ const expenses = useExpensesStore()
 const { busy, error, run } = useAction()
 
 const loaded = ref(false)
-// bucket_id -> { action: 'carry_over' | 'to_savings' | 'none', target: savings bucket_id }
+// bucket_id -> 'carry_over' | 'to_savings' | 'none'
 const decisions = reactive({})
 const moveIds = ref([])
 
@@ -34,32 +34,18 @@ onMounted(async () => {
   loaded.value = true
 })
 
-function savingsFor(allocation) {
-  return month.value.allocations.filter(
-    (a) => a.kind === 'savings' && a.bucket_id !== allocation.bucket_id,
-  )
-}
-
-// Leftovers go to savings when there is one, savings buckets keep theirs, and
-// overspending is taken from next month's bucket. Repeating expenses come back
-// on their own, so only one-off unpaid expenses move by default.
+// Leftovers go to the savings fund and overspending is taken from next month's
+// bucket. Repeating expenses come back on their own, so only one-off unpaid
+// expenses move by default.
 function setDefaults() {
   for (const allocation of month.value.allocations) {
-    const savings = savingsFor(allocation)
-    const toSavings =
-      !isNegative(allocation.remaining) && allocation.kind !== 'savings' && savings.length > 0
-    decisions[allocation.bucket_id] = {
-      action: toSavings ? 'to_savings' : 'carry_over',
-      target: savings[0]?.bucket_id ?? null,
-    }
+    decisions[allocation.bucket_id] = isNegative(allocation.remaining) ? 'carry_over' : 'to_savings'
   }
   moveIds.value = unpaid.value.filter((e) => !e.repeats_monthly).map((e) => e.id)
 }
 
 function options(allocation) {
   const over = isNegative(allocation.remaining)
-  const savings = savingsFor(allocation)
-  const savingsName = savings.length === 1 ? savings[0].bucket_name : 'savings'
   return [
     {
       value: 'carry_over',
@@ -67,14 +53,10 @@ function options(allocation) {
         ? `Take it from ${next.value}'s ${allocation.bucket_name}`
         : `Carry it over to ${next.value}'s ${allocation.bucket_name}`,
     },
-    ...(savings.length
-      ? [
-          {
-            value: 'to_savings',
-            label: over ? `Cover it from ${savingsName}` : `Move it to ${savingsName}`,
-          },
-        ]
-      : []),
+    {
+      value: 'to_savings',
+      label: over ? 'Cover it from your savings fund' : 'Move it to your savings fund',
+    },
     { value: 'none', label: 'Leave it' },
   ]
 }
@@ -87,16 +69,10 @@ function readDecisions(form) {
   return {
     buckets: month.value.allocations
       .filter((a) => !isZero(a.remaining))
-      .map((a) => {
-        const action = data.get(`action-${a.bucket_id}`) ?? 'none'
-        // The savings picker only exists when there is more than one savings bucket.
-        const target = data.get(`target-${a.bucket_id}`) ?? savingsFor(a)[0]?.bucket_id
-        return {
-          bucket_id: a.bucket_id,
-          action,
-          target_bucket_id: action === 'to_savings' ? Number(target) : null,
-        }
-      }),
+      .map((a) => ({
+        bucket_id: a.bucket_id,
+        action: data.get(`action-${a.bucket_id}`) ?? 'none',
+      })),
     move_expected_expense_ids: data.getAll('move').map(Number),
   }
 }
@@ -105,6 +81,7 @@ function readDecisions(form) {
 const step = ref('leftovers') // 'leftovers' | 'plan'
 const chosen = ref(null)
 const preview = ref(null)
+const savingsAfter = ref(null)
 const plan = reactive({ buckets: {}, incomes: {}, newIncomes: [] })
 
 const existingSourceIds = computed(() => month.value.income_entries.map((e) => e.income_source_id))
@@ -124,7 +101,9 @@ function planPayload() {
 }
 
 async function refreshPreview() {
-  preview.value = await budget.previewClose({ ...chosen.value, plan: planPayload() })
+  const result = await budget.previewClose({ ...chosen.value, plan: planPayload() })
+  preview.value = result.month
+  savingsAfter.value = result.savings_balance
 }
 
 async function toPlan(event) {
@@ -235,30 +214,13 @@ async function start() {
             <legend>What should happen?</legend>
             <label v-for="option in options(allocation)" :key="option.value" class="inline">
               <input
-                v-model="decisions[allocation.bucket_id].action"
+                v-model="decisions[allocation.bucket_id]"
                 type="radio"
                 :name="`action-${allocation.bucket_id}`"
                 :value="option.value"
               />
               {{ option.label }}
             </label>
-            <select
-              v-if="
-                decisions[allocation.bucket_id].action === 'to_savings' &&
-                savingsFor(allocation).length > 1
-              "
-              v-model="decisions[allocation.bucket_id].target"
-              :name="`target-${allocation.bucket_id}`"
-              aria-label="Savings bucket"
-            >
-              <option
-                v-for="savings in savingsFor(allocation)"
-                :key="savings.bucket_id"
-                :value="savings.bucket_id"
-              >
-                {{ savings.bucket_name }}
-              </option>
-            </select>
           </fieldset>
         </template>
       </section>
@@ -283,6 +245,7 @@ async function start() {
     <template v-if="step === 'plan'">
       <NextMonthPlan
         :preview="preview"
+        :savings-after="savingsAfter"
         :existing-source-ids="existingSourceIds"
         :new-incomes="plan.newIncomes"
         :previous-name="monthLabel(month)"

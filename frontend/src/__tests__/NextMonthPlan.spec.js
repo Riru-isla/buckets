@@ -36,6 +36,7 @@ function mountPlan(newIncomes = [{ name: 'Freelance', amount: '400.00' }]) {
       existingSourceIds: [21],
       newIncomes,
       previousName: 'October 2026',
+      savingsAfter: '1250.00',
     },
     global: { plugins: [testingPinia()] },
   })
@@ -53,6 +54,7 @@ describe('NextMonthPlan', () => {
     expect(wrapper.get('.eyebrow').text()).toBe('Step 2 of 2')
     expect(wrapper.get('h1').text()).toBe('Plan November 2026')
     expect(wrapper.find('[aria-label="Month summary"]').exists()).toBe(true)
+    expect(wrapper.get('.savings-after').text()).toBe('Savings fund after closing: 1.250,00 €')
   })
 
   it('lists existing income, and new income from the plan only once', () => {

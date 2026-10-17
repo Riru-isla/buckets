@@ -8,6 +8,7 @@ import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
 import PlanView from '@/views/PlanView.vue'
 import RegisterView from '@/views/RegisterView.vue'
+import SavingsView from '@/views/SavingsView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 
 export const routes = [
@@ -32,6 +33,7 @@ export const routes = [
     component: CloseMonthView,
     meta: { requiresAuth: true },
   },
+  { path: '/savings', name: 'savings', component: SavingsView, meta: { requiresAuth: true } },
   { path: '/settings', name: 'settings', component: SettingsView, meta: { requiresAuth: true } },
   { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },

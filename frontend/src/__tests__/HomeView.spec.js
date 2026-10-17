@@ -3,6 +3,7 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import HomeView from '@/views/HomeView.vue'
 import { useBudgetStore } from '@/stores/budget'
 import { useExpensesStore } from '@/stores/expenses'
+import { useSavingsStore } from '@/stores/savings'
 import { sampleExpense, sampleMonth, testingPinia } from './helpers'
 
 function mountHome(state = {}) {
@@ -21,7 +22,22 @@ describe('HomeView', () => {
     const { wrapper, budget, expenses } = mountHome()
     expect(budget.loadCurrentMonth).toHaveBeenCalled()
     expect(expenses.load).toHaveBeenCalledWith()
+    expect(useSavingsStore().load).toHaveBeenCalled()
     expect(wrapper.text()).toBe('Loading…')
+  })
+
+  it('links to the savings fund once it is loaded', () => {
+    const { wrapper } = mountHome({
+      budget: { month: sampleMonth() },
+      savings: { balance: '1912.00' },
+    })
+    const link = wrapper.findAllComponents(RouterLinkStub).find((l) => l.props('to') === '/savings')
+    expect(link.text()).toBe('Savings fund: 1.912,00 €')
+    wrapper.unmount()
+
+    const loading = mountHome({ budget: { month: sampleMonth() } }).wrapper
+    expect(loading.find('.savings-link').exists()).toBe(false)
+    loading.unmount()
   })
 
   it('shows what is left and one panel per bucket with its own expenses', () => {
