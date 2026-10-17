@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import SettingsView from '@/views/SettingsView.vue'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import { useCatalogStore } from '@/stores/catalog'
 import { sampleUser, testingPinia } from './helpers'
 
 const push = vi.fn()
@@ -105,6 +106,12 @@ describe('SettingsView', () => {
     })
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe('Network down')
+  })
+
+  it('manages categories', async () => {
+    const { wrapper } = await mountSettings()
+    expect(wrapper.find('#categories-title').exists()).toBe(true)
+    expect(useCatalogStore().loadCategories).toHaveBeenCalled()
   })
 
   it('logs out', async () => {

@@ -4,7 +4,6 @@ import { useBudgetStore } from '@/stores/budget'
 import { useAction } from '@/composables/useAction'
 import { monthLabel, nextMonthName } from '@/utils/dates'
 import BucketList from '@/components/BucketList.vue'
-import CategoryList from '@/components/CategoryList.vue'
 import CloseMonth from '@/components/CloseMonth.vue'
 import IncomeList from '@/components/IncomeList.vue'
 import RecurringList from '@/components/RecurringList.vue'
@@ -36,7 +35,6 @@ const month = computed(() => budget.month)
         <IncomeList :month="month" />
         <BucketList :month="month" />
         <RecurringList />
-        <CategoryList />
         <CloseMonth :month="month" />
       </div>
     </template>

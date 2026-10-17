@@ -20,20 +20,15 @@ describe('PlanView', () => {
     expect(wrapper.text()).toBe('Loading…')
   })
 
-  it('renders the summary, income, buckets, categories and closing', () => {
+  it('renders the summary, income, buckets, repeating expenses and closing', () => {
     const { wrapper, catalog } = mountPlan({ month: sampleMonth() })
     expect(wrapper.get('.eyebrow').text()).toBe('Plan')
     expect(wrapper.get('h1').text()).toBe('October 2026')
-    for (const id of [
-      '#income-title',
-      '#buckets-title',
-      '#recurring-title',
-      '#categories-title',
-      '#close-title',
-    ]) {
+    for (const id of ['#income-title', '#buckets-title', '#recurring-title', '#close-title']) {
       expect(wrapper.find(id).exists()).toBe(true)
     }
-    expect(catalog.loadCategories).toHaveBeenCalled()
+    expect(wrapper.find('#categories-title').exists()).toBe(false) // they live in Settings
+    expect(catalog.loadCategories).not.toHaveBeenCalled()
     expect(wrapper.find('.banner').exists()).toBe(false)
   })
 
