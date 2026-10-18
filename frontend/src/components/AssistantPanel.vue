@@ -6,6 +6,8 @@ import { renderMarkdown } from '@/utils/markdown'
 const MAX_LENGTH = 4000
 const PROVIDERS = {
   claude: 'Claude',
+  claude_sonnet: 'Claude Sonnet',
+  claude_haiku: 'Claude Haiku',
   kimi: 'Kimi',
   deepseek: 'DeepSeek',
   gemini: 'Gemini',
@@ -19,10 +21,6 @@ const input = ref(null)
 const log = ref(null)
 
 const canAsk = computed(() => !assistant.busy && question.value.trim() !== '')
-// e.g. "Auto (Claude → Gemini → Local model)"
-const autoLabel = computed(
-  () => `Auto (${assistant.providers.map((p) => providerName(p.name)).join(' → ')})`,
-)
 
 function providerName(provider) {
   return PROVIDERS[provider] ?? provider
@@ -90,7 +88,7 @@ function onKeydown(event) {
           :disabled="assistant.busy"
           @change="assistant.choose($event.target.value)"
         >
-          <option value="">{{ autoLabel }}</option>
+          <option value="">Auto</option>
           <option v-for="p in assistant.providers" :key="p.name" :value="p.name">
             {{ providerName(p.name) }} · {{ p.model }}
           </option>

@@ -14,6 +14,14 @@ module Llm
       names.filter_map { |name| provider(name) }
     end
 
+    # Every configured provider that can be picked for a task: its fallback
+    # order first, then the other configured providers.
+    def choices_for(task)
+      chain = providers_for(task)
+      others = settings[:providers].keys.map(&:to_s) - chain.map(&:name)
+      chain + others.filter_map { provider(it) }
+    end
+
     # The provider called `name`, or nil when it is missing or not configured.
     def provider(name)
       options = settings.dig(:providers, name.to_sym)

@@ -1,6 +1,7 @@
 module Llm
   # Runs a task on the first provider that works, falling back to the next one
-  # when a provider is unavailable. Every call is logged in llm_calls.
+  # when a provider is unavailable or rejects the request. Every call is logged
+  # in llm_calls.
   #
   #   Llm::Client.new(task: :chat, household: household).run do |provider|
   #     provider.chat(system: "...", messages: [{ role: :user, text: "Hi" }])
@@ -9,7 +10,8 @@ module Llm
   # The block may call the provider several times (a tool loop). If the
   # provider fails halfway, the whole block starts again on the next provider.
   #
-  # prefer: a provider name to try first; the others stay behind it as fallbacks.
+  # prefer: a configured provider to try first (in the task's order or not);
+  # the task's providers stay behind it as fallbacks.
   class Client
     def initialize(task:, household: nil, prefer: nil)
       @task = task
@@ -24,7 +26,7 @@ module Llm
       failures = []
       providers.each do |provider|
         return yield Logged.new(provider, task: @task, household: @household)
-      rescue ProviderUnavailable => e
+      rescue ProviderUnavailable, RequestRejected => e
         failures << e.message
       end
       raise AllProvidersFailed, failures.join("; ")
@@ -35,7 +37,7 @@ module Llm
     def ordered(providers)
       return providers unless @prefer
 
-      chosen = providers.find { it.name == @prefer }
+      chosen = providers.find { it.name == @prefer } || Config.provider(@prefer)
       raise UnknownProvider, "#{@prefer} is not available for #{@task}" unless chosen
 
       [ chosen, *providers.reject { it.name == @prefer } ]

@@ -3,7 +3,7 @@ module Llm
     # Claude through the official Anthropic Ruby SDK.
     #
     # Thinking is left at the model's default (adaptive) and its depth set with
-    # `effort`. Refusal fallbacks ("default") let Anthropic retry a declined
+    # `effort` when given (left out, the model uses its own default). Refusal fallbacks ("default") let Anthropic retry a declined
     # request on another model server-side; our own fallback chain handles outages.
     class Anthropic
       BETAS = [ "server-side-fallback-2026-07-01" ].freeze
@@ -11,7 +11,7 @@ module Llm
 
       attr_reader :name, :model
 
-      def initialize(name:, api_key:, model:, effort: "medium", **)
+      def initialize(name:, api_key:, model:, effort: nil, **)
         @name = name
         @model = model
         @effort = effort
@@ -23,8 +23,9 @@ module Llm
       def chat(system:, messages:, tools: [], allow_tools: true)
         params = {
           model: @model, max_tokens: MAX_TOKENS, system_: system, messages: messages.map { native_message(it) },
-          output_config: { effort: @effort }, betas: BETAS, fallbacks: :default
+          betas: BETAS, fallbacks: :default
         }
+        params[:output_config] = { effort: @effort } if @effort.present?
         if tools.any?
           params[:tools] = tools
           params[:tool_choice] = { type: allow_tools ? :auto : :none }

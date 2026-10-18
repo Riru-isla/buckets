@@ -1,13 +1,14 @@
 require "rails_helper"
 
 RSpec.describe "GET /api/v1/assistant/providers" do
-  it "lists the providers that can answer, in fallback order, without keys" do
+  it "lists the providers that can be picked, the fallback order first, without keys" do
     get "/api/v1/assistant/providers", headers: auth_headers(create(:user))
 
     expect(response).to have_http_status(:ok)
     expect(json["providers"]).to eq([ { "name" => "claude", "model" => "claude-opus-5-5" },
                                       { "name" => "kimi", "model" => "kimi-test" },
-                                      { "name" => "local", "model" => "local-test" } ])
+                                      { "name" => "local", "model" => "local-test" },
+                                      { "name" => "claude_haiku", "model" => "claude-haiku-5-5" } ])
     expect(response.body).not_to include("key")
   end
 
@@ -75,7 +76,7 @@ RSpec.describe "POST /api/v1/assistant/chat" do
     end
   end
 
-  it "explains when no provider is set up, all are down, or the request is rejected" do
+  it "explains when no provider is set up, or all are down or reject the request" do
     use_providers
     ask
     expect([ response.status, json.dig("error", "code") ]).to eq([ 503, "ai_not_configured" ])
@@ -86,7 +87,7 @@ RSpec.describe "POST /api/v1/assistant/chat" do
 
     use_providers(FakeLlmProvider.new(Llm::RequestRejected.new("bad")))
     ask
-    expect([ response.status, json.dig("error", "code") ]).to eq([ 502, "ai_request_rejected" ])
+    expect([ response.status, json.dig("error", "code") ]).to eq([ 503, "ai_unavailable" ])
   end
 
   it "limits each user to 20 questions a minute" do

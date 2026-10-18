@@ -11,6 +11,8 @@
 #
 # Change the order for a task with LLM_<TASK>_PROVIDERS, e.g.
 #   LLM_CHAT_PROVIDERS=local,claude
+# Configured providers outside that order can still be picked by hand in the
+# assistant (e.g. claude_sonnet, claude_haiku); the order stays as their fallback.
 
 default: &default
   providers:
@@ -19,6 +21,16 @@ default: &default
       api_key: <%= ENV["ANTHROPIC_API_KEY"] %>
       model: <%= ENV.fetch("CLAUDE_MODEL", "claude-opus-5-5") %>
       effort: <%= ENV.fetch("CLAUDE_EFFORT", "medium") %>
+    claude_sonnet:
+      adapter: anthropic
+      api_key: <%= ENV["ANTHROPIC_API_KEY"] %>
+      model: <%= ENV.fetch("CLAUDE_SONNET_MODEL", "claude-sonnet-5-5") %>
+      effort: <%= ENV.fetch("CLAUDE_EFFORT", "medium") %>
+    # No effort setting: optional, and not every model takes it.
+    claude_haiku:
+      adapter: anthropic
+      api_key: <%= ENV["ANTHROPIC_API_KEY"] %>
+      model: <%= ENV.fetch("CLAUDE_HAIKU_MODEL", "claude-haiku-5-5") %>
     kimi:
       adapter: openai_compatible
       base_url: <%= ENV.fetch("KIMI_BASE_URL", "https://api.moonshot.ai/v1") %>
@@ -64,6 +76,10 @@ test:
       api_key: test-anthropic-key
       model: claude-opus-5-5
       effort: medium
+    claude_haiku:
+      adapter: anthropic
+      api_key: test-anthropic-key
+      model: claude-haiku-5-5
     kimi:
       adapter: openai_compatible
       base_url: https://kimi.example.test/v1

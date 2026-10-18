@@ -42,13 +42,14 @@ RSpec.describe Llm::Client do
     expect(kimi.requests.size).to eq(2)
   end
 
-  it "does not fall back when the request itself is rejected" do
-    claude = FakeLlmProvider.new(Llm::RequestRejected.new("bad"), name: "claude")
-    kimi = FakeLlmProvider.new(llm_response("never"), name: "kimi")
+  it "falls back when a provider rejects the request (e.g. no credit left)" do
+    claude = FakeLlmProvider.new(Llm::RequestRejected.new("claude: credit balance is too low"), name: "claude")
+    kimi = FakeLlmProvider.new(llm_response("Hola"), name: "kimi")
     use_providers(claude, kimi)
 
-    expect { client.run { |provider| provider.chat(**question) } }.to raise_error(Llm::RequestRejected)
-    expect(kimi.requests).to be_empty
+    expect(client.run { |provider| provider.chat(**question) }.text).to eq("Hola")
+    expect(LlmCall.order(:id).pluck(:provider, :status, :error))
+      .to eq([ [ "claude", "error", "claude: credit balance is too low" ], [ "kimi", "success", nil ] ])
   end
 
   it "says when every provider failed" do
@@ -74,6 +75,18 @@ RSpec.describe Llm::Client do
     expect(answer.model).to eq("claude-opus-5-5")
     expect(LlmCall.order(:id).pluck(:provider)).to eq(%w[gemini claude])
     expect(local.requests).to be_empty
+  end
+
+  it "can be asked to use a configured provider outside the task's order first" do
+    haiku = FakeLlmProvider.new(llm_response("Hi", model: "claude-haiku-5-5"), name: "claude_haiku")
+    claude = FakeLlmProvider.new(name: "claude")
+    use_providers(claude)
+    allow(Llm::Config).to receive(:provider).with("claude_haiku").and_return(haiku)
+
+    answer = described_class.new(task: :chat, prefer: "claude_haiku").run { it.chat(**question) }
+
+    expect(answer.model).to eq("claude-haiku-5-5")
+    expect(claude.requests).to be_empty
   end
 
   it "refuses a preferred provider the task can't use" do

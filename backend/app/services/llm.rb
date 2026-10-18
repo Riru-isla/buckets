@@ -11,7 +11,8 @@ module Llm
   # The provider is down, slow, rate-limited or misconfigured: try the next one.
   class ProviderUnavailable < Error; end
 
-  # The request itself was rejected; another provider would reject it too.
+  # The provider refused the request (HTTP 400/422: bad request, no credit...).
+  # Also try the next one: each provider has its own format and account.
   class RequestRejected < Error; end
 
   # No provider is configured for the task (no keys / models set).

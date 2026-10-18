@@ -35,6 +35,17 @@ RSpec.describe Llm::Providers::Anthropic do
       .to have_been_made
   end
 
+  it "leaves effort out when none is set" do
+    stub_request(:post, endpoint).to_return(reply([ { type: "text", text: "Hi" } ]))
+    haiku = described_class.new(name: "claude_haiku", api_key: "test-key", model: "claude-haiku-5-5")
+
+    haiku.chat(system: "s", messages: [ { role: :user, text: "x" } ])
+
+    body = sent_body
+    expect(body).to include("model" => "claude-haiku-5-5")
+    expect(body).not_to include("output_config")
+  end
+
   it "offers tools and reads tool calls, keeping the native blocks to send back unchanged" do
     stub_request(:post, endpoint).to_return(reply([
       { type: "text", text: "Let me check." },

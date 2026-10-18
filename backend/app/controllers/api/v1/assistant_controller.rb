@@ -17,14 +17,12 @@ module Api
       rescue_from(Llm::UnknownProvider) do
         render_error(:unprocessable_content, "invalid_provider", "That AI model isn't available. Pick another one.")
       end
-      rescue_from(Llm::RequestRejected) do
-        render_error(:bad_gateway, "ai_request_rejected", "The assistant couldn't process that question.")
-      end
 
       # GET /api/v1/assistant/providers
-      # -> { providers: [{ name, model }] } the AI providers that can answer, in fallback order
+      # -> { providers: [{ name, model }] } the AI providers that can be picked: the
+      #    fallback order ("Auto") first, then other configured ones
       def providers
-        render json: { providers: Llm::Config.providers_for(:chat).map { { name: it.name, model: it.model } } }
+        render json: { providers: Llm::Config.choices_for(:chat).map { { name: it.name, model: it.model } } }
       end
 
       # POST /api/v1/assistant/chat

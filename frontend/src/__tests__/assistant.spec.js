@@ -23,6 +23,7 @@ const providers = [
   { name: 'claude', model: 'claude-opus-5-5' },
   { name: 'gemini', model: 'gemini-flash-latest' },
   { name: 'local', model: 'buckets-qwen7b' },
+  { name: 'claude_haiku', model: 'claude-haiku-5-5' },
 ]
 
 beforeEach(() => {
@@ -174,10 +175,11 @@ describe('AssistantPanel', () => {
 
     const select = wrapper.get('select#assistant-model')
     expect(select.findAll('option').map((o) => o.text())).toEqual([
-      'Auto (Claude → Gemini → Local model)',
+      'Auto',
       'Claude · claude-opus-5-5',
       'Gemini · gemini-flash-latest',
       'Local model · buckets-qwen7b',
+      'Claude Haiku · claude-haiku-5-5',
     ])
 
     await select.setValue('gemini')
