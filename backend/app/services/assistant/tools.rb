@@ -19,6 +19,18 @@ module Assistant
         input_schema: { type: "object", properties: {}, required: [], additionalProperties: false }
       },
       {
+        name: "get_month",
+        description: "Where a month stands (default: the open month), like the app's main screen: income expected " \
+                     "and received, and for each bucket the amount (including what was carried over), spent (paid), " \
+                     "expected (not paid yet), remaining (amount - spent) and free (remaining - expected; negative " \
+                     "means over budget). Use it for \"how much is left\" questions.",
+        input_schema: {
+          type: "object",
+          properties: { month_id: { type: "integer", description: "A month id from list_months." } },
+          required: [], additionalProperties: false
+        }
+      },
+      {
         name: "get_insights",
         description: "Spending report for one month compared with the previous month and the usual (average of the " \
                      "3 months before): totals, each bucket, each category with a 6-month trend, the biggest changes " \
@@ -85,7 +97,8 @@ module Assistant
 
       result({ ok: true, data: send(name, **arguments) })
     rescue ActiveRecord::RecordNotFound
-      error("Not found: that id does not belong to this household.")
+      error("Not found: no such id in this household. Leave month_id out for the open month, or use the ids " \
+            "from list_months / get_overview. This error does not mean there is no data.")
     end
 
     private
@@ -94,6 +107,18 @@ module Assistant
       @household.months.newest_first.map do |month|
         { id: month.id, year: month.starts_on.year, month: month.starts_on.month, status: month.status }
       end
+    end
+
+    # The month as the app shows it, minus what only matters to the screen.
+    def get_month(month_id: nil)
+      month = MonthSerializer.call(find_month(month_id))
+      month.merge(
+        income_entries: month[:income_entries].map { it.slice(:income_source_name, :expected_amount, :real_amount) },
+        allocations: month[:allocations].map do
+          it.slice(:bucket_id, :bucket_name, :kind, :amount, :carried_over, :spent, :expected, :remaining, :free,
+                   :leftover_amount, :leftover_action).compact
+        end
+      )
     end
 
     def get_insights(month_id: nil)

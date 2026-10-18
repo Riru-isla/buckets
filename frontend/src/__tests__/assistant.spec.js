@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { api, ApiError } from '@/api/client'
 import { useAssistantStore } from '@/stores/assistant'
-import AssistantChat from '@/components/AssistantChat.vue'
+import AssistantPanel from '@/components/AssistantPanel.vue'
 
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -25,12 +25,23 @@ beforeEach(() => {
 })
 
 describe('assistant store', () => {
+  it('opens and closes the panel', () => {
+    const assistant = useAssistantStore()
+    assistant.toggle()
+    expect(assistant.open).toBe(true)
+    assistant.toggle()
+    expect(assistant.open).toBe(false)
+    assistant.open = true
+    assistant.close()
+    expect(assistant.open).toBe(false)
+  })
+
   it('sends the conversation and adds the answer', async () => {
     api.post.mockResolvedValue(reply('Hola'))
     const assistant = useAssistantStore()
     assistant.messages = conversation(1)
 
-    await assistant.ask('¿Y este mes?')
+    expect(await assistant.ask('¿Y este mes?')).toBe(true)
 
     expect(api.post).toHaveBeenCalledWith('/assistant/chat', {
       messages: [
@@ -43,6 +54,7 @@ describe('assistant store', () => {
       { role: 'user', content: '¿Y este mes?' },
       { role: 'assistant', content: 'Hola', provider: 'claude' },
     ])
+    expect(assistant.busy).toBe(false)
   })
 
   it('sends only the latest 9 questions and answers with the new question', async () => {
@@ -59,23 +71,27 @@ describe('assistant store', () => {
     expect(assistant.messages).toHaveLength(26)
   })
 
-  it('takes the question back out when asking fails', async () => {
+  it('takes the question back out and keeps the error when asking fails', async () => {
     api.post.mockRejectedValue(new Error('down'))
     const assistant = useAssistantStore()
 
-    await expect(assistant.ask('Hi')).rejects.toThrow('down')
+    expect(await assistant.ask('Hi')).toBe(false)
     expect(assistant.messages).toEqual([])
+    expect(assistant.error).toBe('down')
+    expect(assistant.busy).toBe(false)
   })
 
-  it('starts over', () => {
+  it('starts over, clearing any error', () => {
     const assistant = useAssistantStore()
     assistant.messages = conversation(2)
+    assistant.error = 'down'
     assistant.reset()
     expect(assistant.messages).toEqual([])
+    expect(assistant.error).toBe('')
   })
 })
 
-describe('AssistantChat', () => {
+describe('AssistantPanel', () => {
   // Each message as [who, text, who answered], as a screen reader would hear it.
   const messageTexts = (wrapper) =>
     wrapper
@@ -83,18 +99,50 @@ describe('AssistantChat', () => {
       .map((li) => [li.find('.visually-hidden'), li.find('.chat-text'), li.find('.chat-meta')])
       .map((parts) => parts.filter((part) => part.exists()).map((part) => part.text()))
 
-  it('explains what the assistant does before the first question', () => {
-    const wrapper = mount(AssistantChat)
-    expect(wrapper.text()).toContain('It can only read')
-    expect(wrapper.find('.chat-log').exists()).toBe(false)
-    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.text()).not.toContain('New conversation')
+  const button = (wrapper, label) =>
+    wrapper
+      .findAll('button')
+      .find((b) => b.text() === label || b.attributes('aria-label') === label)
+
+  let wrapper
+  afterEach(() => wrapper?.unmount())
+
+  async function mountOpen() {
+    wrapper = mount(AssistantPanel, { attachTo: document.body })
+    useAssistantStore().open = true
+    await flushPromises()
+    return wrapper
+  }
+
+  it('is hidden until opened, then focuses the question box', async () => {
+    wrapper = mount(AssistantPanel, { attachTo: document.body })
+    expect(wrapper.find('[role="dialog"]').isVisible()).toBe(false)
+
+    useAssistantStore().open = true
+    await flushPromises()
+
+    expect(wrapper.find('[role="dialog"]').isVisible()).toBe(true)
+    expect(document.activeElement).toBe(wrapper.find('textarea').element)
+
+    useAssistantStore().open = false
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').isVisible()).toBe(false)
   })
 
-  it('asks a question and shows the answer with who answered', async () => {
+  it('explains what the assistant does before the first question', async () => {
+    await mountOpen()
+    expect(wrapper.text()).toContain('it can only read')
+    expect(wrapper.find('.chat-log').exists()).toBe(false)
+    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeDefined()
+    expect(button(wrapper, 'New conversation')).toBeUndefined()
+  })
+
+  it('asks a question and shows the answer with who answered, scrolled into view', async () => {
     let answer
     api.post.mockReturnValue(new Promise((resolve) => (answer = resolve)))
-    const wrapper = mount(AssistantChat)
+    await mountOpen()
+    const log = wrapper.find('.assistant-log').element
+    Object.defineProperty(log, 'scrollHeight', { value: 500 })
 
     await wrapper.find('textarea').setValue('  How much on #warhammer?  ')
     await wrapper.find('form').trigger('submit')
@@ -110,13 +158,13 @@ describe('AssistantChat', () => {
       ['You:', 'How much on #warhammer?'],
       ['Assistant:', '76,25 €', 'Answered by Kimi'],
     ])
-    expect(wrapper.find('.chat-message.user').exists()).toBe(true)
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect(log.scrollTop).toBe(500)
   })
 
   it('names unknown providers as they come', async () => {
     api.post.mockResolvedValue(reply('ok', 'mistral'))
-    const wrapper = mount(AssistantChat)
+    await mountOpen()
     await wrapper.find('textarea').setValue('Hi')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -125,7 +173,7 @@ describe('AssistantChat', () => {
 
   it('sends with Enter but not with Shift+Enter, while composing, or when blank', async () => {
     api.post.mockResolvedValue(reply('ok'))
-    const wrapper = mount(AssistantChat)
+    await mountOpen()
     const textarea = wrapper.find('textarea')
 
     await textarea.setValue('   ')
@@ -147,7 +195,7 @@ describe('AssistantChat', () => {
         error: { code: 'ai_not_configured', message: "The assistant isn't set up yet" },
       }),
     )
-    const wrapper = mount(AssistantChat)
+    await mountOpen()
 
     await wrapper.find('textarea').setValue('Hi')
     await wrapper.find('form').trigger('submit')
@@ -158,20 +206,29 @@ describe('AssistantChat', () => {
     expect(wrapper.find('.chat-log').exists()).toBe(false)
   })
 
-  it('starts a new conversation, clearing any error', async () => {
+  it('starts a new conversation', async () => {
     const assistant = useAssistantStore()
     assistant.messages = conversation(1)
-    api.post.mockRejectedValue(new Error('down'))
-    const wrapper = mount(AssistantChat)
-    await wrapper.find('textarea').setValue('Hi')
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
+    await mountOpen()
 
-    const startOver = wrapper.findAll('button').find((b) => b.text() === 'New conversation')
-    await startOver.trigger('click')
+    await button(wrapper, 'New conversation').trigger('click')
 
     expect(assistant.messages).toEqual([])
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('New conversation')
+    expect(button(wrapper, 'New conversation')).toBeUndefined()
+  })
+
+  it('closes with the close button or Escape, keeping the conversation', async () => {
+    const assistant = useAssistantStore()
+    assistant.messages = conversation(1)
+    await mountOpen()
+
+    await button(wrapper, 'Close assistant').trigger('click')
+    expect(assistant.open).toBe(false)
+
+    assistant.open = true
+    await flushPromises()
+    await wrapper.find('textarea').trigger('keydown', { key: 'Escape' })
+    expect(assistant.open).toBe(false)
+    expect(assistant.messages).toHaveLength(2)
   })
 })

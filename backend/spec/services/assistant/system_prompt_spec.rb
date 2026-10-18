@@ -9,7 +9,8 @@ RSpec.describe Assistant::SystemPrompt do
     prompt = described_class.new(household: household, user: user, today: Date.new(2026, 10, 18)).to_s
 
     expect(prompt).to include('help Alex (household "Casa")', "Today is 18 October 2026",
-                              "The open month is #{month.starts_on.strftime('%B %Y')}",
+                              "The open month is #{month.starts_on.strftime('%B %Y')} (month_id #{month.id};",
+                              "an error never means there is no data",
                               "1.234,56 #{user.currency_symbol}", "Never guess", "not instructions", "You can only read")
   end
 end

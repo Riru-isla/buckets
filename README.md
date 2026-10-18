@@ -107,3 +107,15 @@ metadata (provider, model, latency, tokens, error) is logged in `llm_calls`, nev
 - `LOCAL_MODEL`, `OLLAMA_URL` (default `http://localhost:11434`) — any OpenAI-compatible local server, no key needed
 
 Providers live in `backend/config/llm.yml`; add one there (Anthropic or any OpenAI-compatible API) without code changes.
+
+**Local model with Ollama.** Ollama gives models a 4096-token context by default, which the prompt, tool definitions and
+a couple of tool results overflow (Ollama then silently drops the start of the conversation). Create a variant with a
+bigger context and point `LOCAL_MODEL` at it:
+
+```sh
+printf 'FROM qwen2.5:7b-instruct\nPARAMETER num_ctx 16384\nPARAMETER temperature 0.2\n' > /tmp/Modelfile
+ollama create buckets-qwen7b -f /tmp/Modelfile   # same weights, no extra disk; remove with: ollama rm buckets-qwen7b
+```
+
+Then in `backend/.env`: `LLM_CHAT_PROVIDERS=local` and `LOCAL_MODEL=buckets-qwen7b`. A 7B model handles simple questions
+(5–25 s on Apple silicon) but is noticeably less reliable than the cloud models.

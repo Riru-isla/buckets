@@ -6,7 +6,6 @@ import { useAction } from '@/composables/useAction'
 import { bucketClass } from '@/utils/colors'
 import { monthLabel } from '@/utils/dates'
 import { compareAmounts, formatWhole, percentage } from '@/utils/money'
-import AssistantChat from '@/components/AssistantChat.vue'
 import DifferenceBadge from '@/components/DifferenceBadge.vue'
 import MiniBars from '@/components/MiniBars.vue'
 import MoneyText from '@/components/MoneyText.vue'
@@ -278,7 +277,5 @@ function share(amount, total) {
         <MonthlyChart :months="report.trend" />
       </section>
     </div>
-
-    <AssistantChat />
   </main>
 </template>

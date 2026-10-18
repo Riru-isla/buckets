@@ -20,7 +20,7 @@ RSpec.describe Assistant::Tools do
 
   it "offers only read tools, each with a closed schema" do
     expect(tools.definitions.map { it[:name] })
-      .to eq(%w[list_months get_insights list_expenses get_overview get_savings list_purchases])
+      .to eq(%w[list_months get_month get_insights list_expenses get_overview get_savings list_purchases])
     expect(tools.definitions.map { it[:input_schema][:additionalProperties] }).to all(be(false))
   end
 
@@ -40,7 +40,8 @@ RSpec.describe Assistant::Tools do
 
     it "treats other households' ids as not found" do
       other_month = create(:household).current_month!
-      expect(error("get_insights", { month_id: other_month.id })).to eq("Not found: that id does not belong to this household.")
+      expect(error("get_insights", { month_id: other_month.id }))
+        .to start_with("Not found: no such id in this household.").and end_with("does not mean there is no data.")
     end
 
     it "caps very large results" do
@@ -54,6 +55,24 @@ RSpec.describe Assistant::Tools do
   it "lists months newest first" do
     expect(data("list_months")).to eq([ { "id" => month.id, "year" => month.starts_on.year,
                                           "month" => month.starts_on.month, "status" => "open" } ])
+  end
+
+  it "shows where a month stands, bucket by bucket, without screen-only details" do
+    bucket = create(:bucket, household: household, name: "Day to day", monthly_amount: "1000.00")
+    create(:expense, household: household, bucket: bucket, amount: "449.47")
+    create(:expense, :expected, household: household, bucket: bucket, amount: "50.00")
+    create(:income_source, household: household, name: "Salary", expected_amount: "3000.00")
+
+    result = data("get_month")
+
+    expect(result).to include("id" => month.id, "status" => "open", "total_spent" => "449.47")
+    expect(result["allocations"]).to eq([ {
+      "bucket_id" => bucket.id, "bucket_name" => "Day to day", "kind" => "spending", "amount" => "1000.00",
+      "carried_over" => "0.00", "spent" => "449.47", "expected" => "50.00", "remaining" => "550.53", "free" => "500.53"
+    } ])
+    expect(result["income_entries"]).to eq([ { "income_source_name" => "Salary", "expected_amount" => "3000.00",
+                                               "real_amount" => nil } ])
+    expect(data("get_month", { month_id: month.id })["id"]).to eq(month.id)
   end
 
   it "reports insights on the open month or a chosen one" do
@@ -104,7 +123,7 @@ RSpec.describe Assistant::Tools do
   it "describes the household's setup" do
     bucket = create(:bucket, household: household, name: "Fixed")
     create(:recurring_expense, household: household, bucket: bucket, description: "Netflix", amount: "12.99")
-    create(:income_source, household: household, name: "Salary") if defined?(IncomeSource)
+    create(:income_source, household: household, name: "Salary")
     create(:tag, household: household, name: "gift")
 
     overview = data("get_overview")

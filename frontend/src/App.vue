@@ -2,8 +2,11 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useAssistantStore } from '@/stores/assistant'
+import AssistantPanel from '@/components/AssistantPanel.vue'
 
 const auth = useAuthStore()
+const assistant = useAssistantStore()
 const route = useRoute()
 
 // Home has an add button per bucket panel, and the form doesn't need one.
@@ -25,5 +28,19 @@ const showQuickAdd = computed(
     </div>
   </nav>
   <RouterView />
-  <RouterLink v-if="showQuickAdd" to="/expenses/new" class="fab">+ Expense</RouterLink>
+  <template v-if="auth.isAuthenticated">
+    <AssistantPanel />
+    <div class="fab-row">
+      <button
+        type="button"
+        class="fab fab-assistant"
+        aria-controls="assistant-panel"
+        :aria-expanded="assistant.open"
+        @click="assistant.toggle()"
+      >
+        ✦ Ask AI
+      </button>
+      <RouterLink v-if="showQuickAdd" to="/expenses/new" class="fab">+ Expense</RouterLink>
+    </div>
+  </template>
 </template>

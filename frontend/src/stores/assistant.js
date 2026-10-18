@@ -6,29 +6,45 @@ import { api } from '@/api/client'
 // along with the new question.
 const RECENT = 18
 
-// A conversation with the AI assistant, kept while the app is open.
+// The AI assistant: whether its panel is open and the conversation, kept while
+// the app is open (so it survives closing the panel and moving between pages).
 export const useAssistantStore = defineStore('assistant', {
-  state: () => ({ messages: [] }),
+  state: () => ({ open: false, messages: [], busy: false, error: '' }),
 
   actions: {
+    toggle() {
+      this.open = !this.open
+    },
+
+    close() {
+      this.open = false
+    },
+
     // Adds the question, asks, and adds the answer. If asking fails, the
-    // question is taken back out so it can be sent again.
+    // question is taken back out (so it can be sent again) and false is returned.
     async ask(question) {
       const history = this.messages.slice(-RECENT).map(({ role, content }) => ({ role, content }))
       this.messages.push({ role: 'user', content: question })
+      this.busy = true
+      this.error = ''
       try {
         const { reply } = await api.post('/assistant/chat', {
           messages: [...history, { role: 'user', content: question }],
         })
         this.messages.push({ role: 'assistant', content: reply.text, provider: reply.provider })
+        return true
       } catch (e) {
         this.messages.pop()
-        throw e
+        this.error = e.message
+        return false
+      } finally {
+        this.busy = false
       }
     },
 
     reset() {
       this.messages = []
+      this.error = ''
     },
   },
 })

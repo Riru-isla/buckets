@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 import App from '@/App.vue'
+import { useAssistantStore } from '@/stores/assistant'
 import { sampleUser, testingPinia } from './helpers'
 
 let path = '/'
@@ -13,7 +14,7 @@ const mountApp = (user) =>
   mount(App, {
     global: {
       plugins: [testingPinia({ auth: { user } })],
-      stubs: { RouterLink: RouterLinkStub, RouterView: true },
+      stubs: { RouterLink: RouterLinkStub, RouterView: true, AssistantPanel: true },
     },
   })
 
@@ -33,12 +34,23 @@ describe('App', () => {
       '/settings',
       '/expenses/new',
     ])
-    expect(wrapper.get('.fab').text()).toBe('+ Expense')
+    expect(wrapper.get('a.fab').text()).toBe('+ Expense')
+  })
+
+  it('opens and closes the assistant from its floating button on every page', async () => {
+    path = '/'
+    const wrapper = mountApp(sampleUser())
+    const askAi = wrapper.get('button.fab-assistant')
+    expect(wrapper.find('assistant-panel-stub').exists()).toBe(true)
+    expect(askAi.attributes('aria-expanded')).toBe('false')
+
+    await askAi.trigger('click')
+    expect(useAssistantStore().toggle).toHaveBeenCalled()
   })
 
   it.each(['/', '/expenses/new', '/expenses/5'])('hides the quick-add button on %s', (current) => {
     path = current
-    expect(mountApp(sampleUser()).find('.fab').exists()).toBe(false)
+    expect(mountApp(sampleUser()).find('a.fab').exists()).toBe(false)
   })
 
   it('hides everything when logged out', () => {
@@ -46,5 +58,6 @@ describe('App', () => {
     const wrapper = mountApp(null)
     expect(wrapper.find('nav').exists()).toBe(false)
     expect(wrapper.find('.fab').exists()).toBe(false)
+    expect(wrapper.find('assistant-panel-stub').exists()).toBe(false)
   })
 })
