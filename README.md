@@ -103,7 +103,7 @@ metadata (provider, model, latency, tokens, error) is logged in `llm_calls`, nev
 - `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` (default `claude-opus-5-5`), `CLAUDE_EFFORT` (`low\|medium\|high`, default `medium`)
 - `KIMI_API_KEY`, `KIMI_MODEL`, `KIMI_BASE_URL` (default `https://api.moonshot.ai/v1`)
 - `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`
-- `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-2.5-flash`) — the free tier lets Google use what is sent to improve its products: demo data only
+- `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-flash-latest`) — the free tier lets Google use what is sent to improve its products: demo data only
 - `OPENAI_API_KEY`, `OPENAI_MODEL`
 - `LOCAL_MODEL`, `OLLAMA_URL` (default `http://localhost:11434`) — any OpenAI-compatible local server, no key needed
 

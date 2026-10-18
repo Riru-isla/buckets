@@ -51,6 +51,7 @@ RSpec.describe Llm::Providers::OpenaiCompatible do
       { id: "c1", name: "get_insights", input: { "month_id" => 11 } },
       { id: "c2", name: "list_months", input: "{oops" }
     ])
+    expect(response.native.map { it["id"] }).to eq(%w[c1 c2])
     expect(sent_body).to include(
       "tool_choice" => "auto",
       "tools" => [ { "type" => "function", "function" => { "name" => "get_insights", "description" => "Report",
@@ -78,6 +79,20 @@ RSpec.describe Llm::Providers::OpenaiCompatible do
       { "role" => "assistant", "content" => "Earlier answer" }
     ])
     expect(body["tool_choice"]).to eq("none")
+  end
+
+  it "sends a tool turn back exactly as the provider sent it, keeping extra fields" do
+    stub_request(:post, endpoint).to_return(completion({ role: "assistant", content: "Done" }))
+    native = [ { "id" => "c1", "type" => "function", "function" => { "name" => "list_months", "arguments" => "{}" },
+                 "extra_content" => { "google" => { "thought_signature" => "sig" } } } ]
+
+    provider.chat(system: "s", messages: [
+      { role: :user, text: "Q" },
+      { role: :assistant, text: "", tool_calls: [ { id: "c1", name: "list_months", input: {} } ], native: native },
+      { role: :tool_results, results: [ { id: "c1", content: "[]", is_error: false } ] }
+    ])
+
+    expect(sent_body["messages"][2]).to eq("role" => "assistant", "tool_calls" => native)
   end
 
   it "maps finish reasons" do

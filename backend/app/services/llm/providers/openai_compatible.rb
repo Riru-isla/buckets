@@ -3,7 +3,7 @@ require "net/http"
 module Llm
   module Providers
     # Any provider speaking the OpenAI chat-completions API: OpenAI, DeepSeek,
-    # Kimi (Moonshot), and local models through Ollama or LM Studio. Plain
+    # Kimi (Moonshot), Gemini, and local models through Ollama or LM Studio. Plain
     # HTTP, so adding one is just a base URL, a key and a model name.
     class OpenaiCompatible
       MAX_TOKENS = 8_000
@@ -40,7 +40,9 @@ module Llm
         when :user
           [ { role: "user", content: message[:text] } ]
         when :assistant
-          calls = message[:tool_calls].to_a.map do |call|
+          # Tool calls go back exactly as the provider sent them when we have them:
+          # some add fields that must be returned (Gemini's thought signatures).
+          calls = message[:native] || message[:tool_calls].to_a.map do |call|
             { id: call[:id], type: "function", function: { name: call[:name], arguments: call[:input].to_json } }
           end
           [ { role: "assistant", content: message[:text].presence, tool_calls: calls.presence }.compact ]
@@ -78,7 +80,7 @@ module Llm
           input_tokens: json.dig("usage", "prompt_tokens"),
           output_tokens: json.dig("usage", "completion_tokens"),
           model: json["model"] || @model,
-          native: nil
+          native: message["tool_calls"]
         )
       rescue KeyError, NoMethodError => e
         raise ProviderUnavailable, "#{name}: unexpected response (#{e.message})"

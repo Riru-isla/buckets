@@ -35,7 +35,7 @@ default: &default
       adapter: openai_compatible
       base_url: <%= ENV.fetch("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai") %>
       api_key: <%= ENV["GEMINI_API_KEY"] %>
-      model: <%= ENV.fetch("GEMINI_MODEL", "gemini-2.5-flash") %>
+      model: <%= ENV.fetch("GEMINI_MODEL", "gemini-flash-latest") %>
     openai:
       adapter: openai_compatible
       base_url: <%= ENV.fetch("OPENAI_BASE_URL", "https://api.openai.com/v1") %>
