@@ -1397,3 +1397,6 @@ input[type='checkbox'] {
   background: var(--bg);
   font-weight: 500;
 }
+.insight-table .difference-badge {
+  margin-left: 0;
+}

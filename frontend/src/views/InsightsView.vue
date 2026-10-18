@@ -246,6 +246,7 @@ function share(amount, total) {
               <th scope="col">Tag</th>
               <th scope="col">{{ title(report.month) }}</th>
               <th v-if="report.previous" scope="col">Last month</th>
+              <th v-if="report.previous" scope="col">vs last month</th>
               <th scope="col">Last {{ report.trend.length }} months</th>
             </tr>
           </thead>
@@ -254,6 +255,13 @@ function share(amount, total) {
               <th scope="row">#{{ tag.name }}</th>
               <td><MoneyText :amount="tag.spent" /></td>
               <td v-if="report.previous"><MoneyText :amount="tag.previous_spent" /></td>
+              <td v-if="report.previous">
+                <DifferenceBadge
+                  :spent="tag.spent"
+                  :previous="tag.previous_spent"
+                  label="last month"
+                />
+              </td>
               <td><MoneyText :amount="tag.total" /></td>
             </tr>
           </tbody>

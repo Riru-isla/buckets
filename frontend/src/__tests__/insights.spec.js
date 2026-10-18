@@ -307,7 +307,16 @@ describe('InsightsView', () => {
       '#warhammer',
       '76,25 €',
       '0,00 €',
+      '−76 €',
       '366,50 €',
+    ])
+    expect(wrapper.get('.insight-table .difference-badge').classes()).toContain('bad')
+    expect(parts(wrapper.get('.insight-table thead'), 'th')).toEqual([
+      'Tag',
+      'October 2026',
+      'Last month',
+      'vs last month',
+      'Last 2 months',
     ])
     expect(wrapper.find('.monthly-chart').exists()).toBe(true)
   })
