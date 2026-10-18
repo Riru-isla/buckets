@@ -35,7 +35,9 @@ module Assistant
         description: "Spending report for one month compared with the previous month and the usual (average of the " \
                      "3 months before): totals, each bucket, each category with a 6-month trend, the biggest changes " \
                      "and the expenses explaining them, tags, and income/spent/saved per month. Only paid expenses " \
-                     "count. Without month_id it reports on the open month (marked so_far).",
+                     "count. change_vs_previous / change_vs_average are already worked out (positive = spent more). " \
+                     "It compares only with the month before: for older months, call it again with their month_id. " \
+                     "Without month_id it reports on the open month (marked so_far).",
         input_schema: {
           type: "object",
           properties: { month_id: { type: "integer", description: "A month id from list_months." } },
@@ -122,11 +124,36 @@ module Assistant
     end
 
     def get_insights(month_id: nil)
-      Insights::Report.call(find_month(month_id))
+      report = Insights::Report.call(find_month(month_id))
+      labels = report[:trend].map { format("%<year>d-%<month>02d", it) }
+      spell_out(report, labels)
+    end
+
+    # Does the arithmetic and labelling models get wrong: signed differences
+    # (positive = spent more) and which month each trend value belongs to.
+    def spell_out(node, labels)
+      case node
+      when Array then node.map { spell_out(it, labels) }
+      when Hash
+        node = node.transform_values { spell_out(it, labels) }
+        node[:trend] = labels.zip(node[:trend]).to_h if node[:trend]&.first.is_a?(String)
+        node[:change_vs_previous] = signed_change(node[:spent], node[:previous_spent]) if node[:previous_spent]
+        node[:change_vs_average] = signed_change(node[:spent], node[:average_spent]) if node[:average_spent]
+        node
+      else node
+      end
+    end
+
+    def signed_change(amount, other)
+      change = BigDecimal(amount) - BigDecimal(other)
+      change.positive? ? "+#{Money.format(change)}" : Money.format(change)
     end
 
     def list_expenses(month_id: nil, bucket_id: nil, category_id: nil, tag: nil, status: nil)
       month = find_month(month_id)
+      # Unknown ids are errors, not an empty list the model would read as "nothing spent".
+      @household.buckets.find(bucket_id) if bucket_id
+      @household.categories.find(category_id) if category_id
       expenses = month.expenses.includes(:bucket, :category, :tags, :purchase).newest_first
       expenses = expenses.where({ bucket_id:, category_id:, status: }.compact)
       if tag

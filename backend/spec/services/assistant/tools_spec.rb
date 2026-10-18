@@ -42,6 +42,8 @@ RSpec.describe Assistant::Tools do
       other_month = create(:household).current_month!
       expect(error("get_insights", { month_id: other_month.id }))
         .to start_with("Not found: no such id in this household.").and end_with("does not mean there is no data.")
+      expect(error("list_expenses", { bucket_id: create(:bucket).id })).to start_with("Not found")
+      expect(error("list_expenses", { category_id: create(:category).id })).to start_with("Not found")
     end
 
     it "caps very large results" do
@@ -79,6 +81,33 @@ RSpec.describe Assistant::Tools do
     create(:expense, household: household, amount: "42.00")
     expect(data("get_insights").dig("totals", "spent")).to eq("42.00")
     expect(data("get_insights", { month_id: month.id }).dig("month", "id")).to eq(month.id)
+  end
+
+  it "spells out differences and which month each trend value belongs to" do
+    september = household.current_month!
+    hobbies = create(:category, household: household)
+    create(:expense, household: household, category: hobbies, amount: "50.00")
+    Months::Close.call(september, today: september.starts_on.next_month)
+    create(:expense, household: household, category: hobbies, amount: "90.00")
+
+    report = data("get_insights")
+
+    september_label = september.starts_on.strftime("%Y-%m")
+    october_label = september.starts_on.next_month.strftime("%Y-%m")
+    expect(report["totals"]).to include("spent" => "90.00", "previous_spent" => "50.00", "change_vs_previous" => "+40.00",
+                                        "change_vs_average" => "+40.00")
+    expect(report["categories"].sole).to include("change_vs_previous" => "+40.00",
+                                                 "trend" => { september_label => "50.00", october_label => "90.00" })
+    expect(report["trend"].map { it["month"] }).to eq([ september.starts_on.month, september.starts_on.next_month.month ])
+  end
+
+  it "shows spending less as a negative change" do
+    september = household.current_month!
+    create(:expense, household: household, amount: "90.00")
+    Months::Close.call(september, today: september.starts_on.next_month)
+    create(:expense, household: household, amount: "50.00")
+
+    expect(data("get_insights").dig("totals", "change_vs_previous")).to eq("-40.00")
   end
 
   describe "list_expenses" do

@@ -20,10 +20,13 @@ module Assistant
       @system = SystemPrompt.new(household: household, user: user).to_s
       @tools = Tools.new(household)
       @history = history.map { { role: it[:role].to_sym, text: it[:content] } }
+      @transcript = Transcript.new(household: household, history: history)
     end
 
     def call
-      Llm::Client.new(task: :chat, household: @household).run { |provider| answer(provider) }
+      reply = Llm::Client.new(task: :chat, household: @household).run { |provider| answer(provider) }
+      @transcript.answer(reply)
+      reply
     end
 
     private
@@ -39,13 +42,15 @@ module Assistant
         end
 
         conversation << { role: :assistant, text: response.text, tool_calls: response.tool_calls, native: response.native }
-        conversation << { role: :tool_results, results: response.tool_calls.map { run_tool(it) } }
+        conversation << { role: :tool_results, results: response.tool_calls.map { run_tool(provider, it) } }
         rounds += 1
       end
     end
 
-    def run_tool(call)
-      @tools.call(call[:name], call[:input]).merge(id: call[:id])
+    def run_tool(provider, call)
+      result = @tools.call(call[:name], call[:input])
+      @transcript.tool(provider.name, call, result)
+      result.merge(id: call[:id])
     end
 
     def reply_text(response)

@@ -119,3 +119,7 @@ ollama create buckets-qwen7b -f /tmp/Modelfile   # same weights, no extra disk; 
 
 Then in `backend/.env`: `LLM_CHAT_PROVIDERS=local` and `LOCAL_MODEL=buckets-qwen7b`. A 7B model handles simple questions
 (5–25 s on Apple silicon) but is noticeably less reliable than the cloud models.
+
+**Reviewing answers.** With `LLM_TRANSCRIPTS=1` (development only), each question is appended to
+`backend/log/llm_transcripts.log` as one JSON line: the conversation, every tool call with its input and result, and the
+answer. Request parameters named `content` are filtered from the Rails log, so conversations are otherwise never logged.
