@@ -162,6 +162,19 @@ describe('AssistantPanel', () => {
     expect(log.scrollTop).toBe(500)
   })
 
+  it('formats answers from Markdown but shows questions as typed', async () => {
+    api.post.mockResolvedValue(reply('You spent **more** in August:\n\n* August: 553,26 €'))
+    await mountOpen()
+    await wrapper.find('textarea').setValue('**groceries**?')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('.chat-message.user .chat-text').text()).toBe('**groceries**?')
+    const answer = wrapper.find('.chat-message.assistant .chat-text')
+    expect(answer.find('strong').text()).toBe('more')
+    expect(answer.findAll('li').map((li) => li.text())).toEqual(['August: 553,26 €'])
+  })
+
   it('names unknown providers as they come', async () => {
     api.post.mockResolvedValue(reply('ok', 'mistral'))
     await mountOpen()

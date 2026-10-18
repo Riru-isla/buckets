@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useAssistantStore } from '@/stores/assistant'
+import { renderMarkdown } from '@/utils/markdown'
 
 const MAX_LENGTH = 4000
 const PROVIDERS = {
@@ -111,7 +112,13 @@ function onKeydown(event) {
           :class="message.role"
         >
           <span class="visually-hidden">{{ message.role === 'user' ? 'You:' : 'Assistant:' }}</span>
-          <p class="chat-text">{{ message.content }}</p>
+          <!-- eslint-disable-next-line vue/no-v-html -- rendered without HTML, links or images -->
+          <div
+            v-if="message.role === 'assistant'"
+            class="chat-text markdown"
+            v-html="renderMarkdown(message.content)"
+          ></div>
+          <p v-else class="chat-text">{{ message.content }}</p>
           <p v-if="message.provider" class="chat-meta">
             Answered by {{ providerName(message.provider) }}
           </p>
