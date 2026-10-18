@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_17_175516) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_18_162358) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -130,6 +130,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_175516) do
     t.index "household_id, lower((name)::text)", name: "index_income_sources_unique_active_name", unique: true, where: "(archived_at IS NULL)"
     t.index ["household_id"], name: "index_income_sources_on_household_id"
     t.check_constraint "expected_amount >= 0::numeric", name: "income_sources_expected_amount_non_negative"
+  end
+
+  create_table "llm_calls", force: :cascade do |t|
+    t.bigint "household_id"
+    t.string "task", null: false
+    t.string "provider", null: false
+    t.string "model"
+    t.integer "status", null: false
+    t.integer "latency_ms", null: false
+    t.integer "input_tokens"
+    t.integer "output_tokens"
+    t.string "error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["household_id"], name: "index_llm_calls_on_household_id"
+    t.index ["provider", "created_at"], name: "index_llm_calls_on_provider_and_created_at"
   end
 
   create_table "months", force: :cascade do |t|
@@ -268,6 +284,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_17_175516) do
   add_foreign_key "income_entries", "income_sources"
   add_foreign_key "income_entries", "months"
   add_foreign_key "income_sources", "households"
+  add_foreign_key "llm_calls", "households"
   add_foreign_key "months", "households"
   add_foreign_key "purchase_payments", "purchases"
   add_foreign_key "purchase_payments", "savings_movements"

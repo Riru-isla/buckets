@@ -34,6 +34,7 @@ async function mountForm({
     purchases: { list: purchases },
   })
   const expenses = useExpensesStore(pinia)
+  expenses.suggestion.mockResolvedValue(null)
   if (expense) expenses.fetch.mockResolvedValue(expense)
   const wrapper = mount(ExpenseFormView, {
     global: { plugins: [pinia], stubs: { RouterLink: RouterLinkStub } },

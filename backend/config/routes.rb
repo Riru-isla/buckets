@@ -37,6 +37,7 @@ Rails.application.routes.draw do
       end
       resources :recurring_expenses, only: %i[index update destroy]
       resource :insights, only: :show
+      post "assistant/chat" => "assistant#chat"
       resources :purchases, except: %i[new edit] do
         post :payments, on: :member, action: :pay
         get :simulation, on: :member

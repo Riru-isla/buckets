@@ -16,5 +16,6 @@
 /config/master.key
 /config/credentials/*.key
 .env*
+!.env.example
 coverage/
 /tmp/rspec_examples.txt

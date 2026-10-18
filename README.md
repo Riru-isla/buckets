@@ -77,6 +77,7 @@ Auth is JWT-based so web and a future iOS app share it:
 | GET/PATCH/DELETE | `/api/v1/purchases/:id` | ✓ | with every payment; delete only while nothing is paid |
 | POST | `/api/v1/purchases/:id/payments` | ✓ | extra payment from savings or elsewhere |
 | GET | `/api/v1/purchases/:id/simulation?extra=` | ✓ | what an extra payment would change |
+| POST | `/api/v1/assistant/chat` | ✓ | `messages: [{role: user\|assistant, content}]` (1–20, alternating, ending with the question) → `{ reply: { text, provider, model } }`; 20 questions/minute per user; `503 ai_not_configured\|ai_unavailable` |
 
 The month payload includes `expected_income`, `real_income`, `total_allocated` and `unallocated` (expected income − allocations), plus `total_spent`, `total_expected_expenses` and `left_to_spend`. Each allocation has `spent`, `expected`, `remaining` and `free` (remaining minus still-expected expenses).
 
@@ -86,7 +87,23 @@ Errors always look like `{ "error": { "code", "message", "details"? } }`.
 
 ## Environment variables
 
-- `ANTHROPIC_API_KEY` — cloud LLM tasks
-- `OLLAMA_URL` — local LLM tasks (default `http://localhost:11434`)
 - `DATABASE_URL` — optional, overrides `config/database.yml`
 - `APP_TIME_ZONE` — decides when a month starts/ends (default `Europe/Madrid`)
+
+In development, put them in `backend/.env` (git-ignored; see `backend/.env.example`). Never commit keys.
+
+### AI assistant
+
+The assistant answers questions about the household's money. It can only call a few read-only tools that query the
+signed-in household's data (`app/services/assistant/tools.rb`); it has no access to the database, files or code beyond
+that. Providers are tried in order, and the next one is used when one is down, rate limited or has a bad key. Only
+metadata (provider, model, latency, tokens, error) is logged in `llm_calls`, never questions or answers.
+
+- `LLM_CHAT_PROVIDERS` — order to try (default `claude,kimi,deepseek,openai,local`); providers without a key/model are skipped
+- `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` (default `claude-opus-5-5`), `CLAUDE_EFFORT` (`low\|medium\|high`, default `medium`)
+- `KIMI_API_KEY`, `KIMI_MODEL`, `KIMI_BASE_URL` (default `https://api.moonshot.ai/v1`)
+- `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`
+- `OPENAI_API_KEY`, `OPENAI_MODEL`
+- `LOCAL_MODEL`, `OLLAMA_URL` (default `http://localhost:11434`) — any OpenAI-compatible local server, no key needed
+
+Providers live in `backend/config/llm.yml`; add one there (Anthropic or any OpenAI-compatible API) without code changes.

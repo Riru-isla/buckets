@@ -1,0 +1,206 @@
+module Assistant
+  # The only things the AI can do: read this household's data.
+  #
+  # Guardrails, all enforced here rather than trusted to the model:
+  # - allowlist: only the tools defined below can run; anything else is an error
+  # - validated input: unknown keys, wrong types and bad values are rejected
+  # - scoped: every query goes through the household; other ids are "not found"
+  # - read-only: no tool writes anything
+  # - bounded: results are capped in size
+  class Tools
+    MAX_RESULT_CHARS = 30_000
+    MAX_EXPENSES = 150
+
+    DEFINITIONS = [
+      {
+        name: "list_months",
+        description: "List the household's months, newest first, with their id and whether they are open or closed. " \
+                     "Use it to find the id of a month before asking for its details.",
+        input_schema: { type: "object", properties: {}, required: [], additionalProperties: false }
+      },
+      {
+        name: "get_insights",
+        description: "Spending report for one month compared with the previous month and the usual (average of the " \
+                     "3 months before): totals, each bucket, each category with a 6-month trend, the biggest changes " \
+                     "and the expenses explaining them, tags, and income/spent/saved per month. Only paid expenses " \
+                     "count. Without month_id it reports on the open month (marked so_far).",
+        input_schema: {
+          type: "object",
+          properties: { month_id: { type: "integer", description: "A month id from list_months." } },
+          required: [], additionalProperties: false
+        }
+      },
+      {
+        name: "list_expenses",
+        description: "List the expenses of one month (default: the open month), newest first, with bucket, category, " \
+                     "tags, amount, date and whether they are paid or still expected. Filter by bucket, category, " \
+                     "tag or status to answer detailed questions. At most #{MAX_EXPENSES} are returned.",
+        input_schema: {
+          type: "object",
+          properties: {
+            month_id: { type: "integer", description: "A month id from list_months." },
+            bucket_id: { type: "integer", description: "A bucket id from get_overview." },
+            category_id: { type: "integer", description: "A category id from get_overview." },
+            tag: { type: "string", description: "A tag name, without #." },
+            status: { type: "string", enum: %w[confirmed expected], description: "confirmed = paid, expected = not paid yet." }
+          },
+          required: [], additionalProperties: false
+        }
+      },
+      {
+        name: "get_overview",
+        description: "How the household is set up: buckets (with ids and monthly amounts), income sources, " \
+                     "categories (with ids), tags, repeating monthly expenses, and the savings fund balance.",
+        input_schema: { type: "object", properties: {}, required: [], additionalProperties: false }
+      },
+      {
+        name: "get_savings",
+        description: "The savings fund: balance and its latest movements (leftovers added at month close, " \
+                     "overspending covered, deposits, withdrawals, purchase payments).",
+        input_schema: { type: "object", properties: {}, required: [], additionalProperties: false }
+      },
+      {
+        name: "list_purchases",
+        description: "Big things paid outright or in parts: total, paid so far, what is left, monthly payment, " \
+                     "the bucket paying it and when the last payment is expected.",
+        input_schema: { type: "object", properties: {}, required: [], additionalProperties: false }
+      }
+    ].freeze
+
+    def initialize(household)
+      @household = household
+    end
+
+    def definitions
+      DEFINITIONS
+    end
+
+    # Runs a tool the model asked for. Returns { content: "<json>", is_error: }.
+    def call(name, input)
+      definition = DEFINITIONS.find { it[:name] == name }
+      return error("Unknown tool \"#{name}\". Available: #{DEFINITIONS.map { it[:name] }.join(', ')}") unless definition
+
+      arguments, problem = validate(definition[:input_schema], input)
+      return error(problem) if problem
+
+      result({ ok: true, data: send(name, **arguments) })
+    rescue ActiveRecord::RecordNotFound
+      error("Not found: that id does not belong to this household.")
+    end
+
+    private
+
+    def list_months
+      @household.months.newest_first.map do |month|
+        { id: month.id, year: month.starts_on.year, month: month.starts_on.month, status: month.status }
+      end
+    end
+
+    def get_insights(month_id: nil)
+      Insights::Report.call(find_month(month_id))
+    end
+
+    def list_expenses(month_id: nil, bucket_id: nil, category_id: nil, tag: nil, status: nil)
+      month = find_month(month_id)
+      expenses = month.expenses.includes(:bucket, :category, :tags, :purchase).newest_first
+      expenses = expenses.where({ bucket_id:, category_id:, status: }.compact)
+      if tag
+        expenses = expenses.where(id: ExpenseTag.joins(:tag).where(tags: { name: Tag.normalize(tag) }).select(:expense_id))
+      end
+      total = expenses.count
+      {
+        month: { id: month.id, year: month.starts_on.year, month: month.starts_on.month, status: month.status },
+        count: total,
+        paid_total: Money.format(expenses.confirmed.sum(:amount)),
+        truncated: total > MAX_EXPENSES,
+        expenses: expenses.limit(MAX_EXPENSES).map do |expense|
+          {
+            description: expense.description, amount: Money.format(expense.amount), status: expense.status,
+            spent_on: expense.spent_on&.iso8601, bucket: expense.bucket.name, category: expense.category.name,
+            tags: expense.tag_names, purchase: expense.purchase&.name
+          }
+        end
+      }
+    end
+
+    def get_overview
+      {
+        buckets: @household.buckets.active.ordered.map do |bucket|
+          { id: bucket.id, name: bucket.name, kind: bucket.kind, monthly_amount: Money.format(bucket.monthly_amount) }
+        end,
+        income_sources: @household.income_sources.active.ordered.map do |source|
+          { name: source.name, expected_amount: Money.format(source.expected_amount) }
+        end,
+        categories: @household.categories.active.ordered.map { { id: it.id, name: it.name } },
+        tags: @household.tags.order(:name).pluck(:name),
+        repeating_expenses: @household.recurring_expenses.active.includes(:bucket).order(:description).map do |recurring|
+          { description: recurring.description, amount: Money.format(recurring.amount), bucket: recurring.bucket.name }
+        end,
+        savings_balance: Money.format(@household.savings_balance)
+      }
+    end
+
+    def get_savings
+      {
+        balance: Money.format(@household.savings_balance),
+        movements: @household.savings_movements.newest_first.limit(50).map do |movement|
+          { date: movement.occurred_on.iso8601, description: movement.description,
+            amount: Money.format(movement.amount), balance_after: Money.format(movement.balance_after) }
+        end
+      }
+    end
+
+    def list_purchases
+      @household.purchases.includes(:category, :bucket).order(:completed_at, :started_on).map { PurchaseSerializer.call(it) }
+    end
+
+    def find_month(month_id)
+      month_id ? @household.months.find(month_id) : @household.current_month!
+    end
+
+    # Returns [keyword arguments, nil] or [nil, "what is wrong"].
+    def validate(schema, input)
+      input = input.to_h.deep_stringify_keys if input.respond_to?(:to_h) && !input.is_a?(String)
+      return [ nil, "Input must be a JSON object." ] unless input.is_a?(Hash)
+
+      properties = schema[:properties]
+      unknown = input.keys - properties.keys.map(&:to_s)
+      return [ nil, "Unknown parameter(s): #{unknown.join(', ')}." ] if unknown.any?
+
+      arguments = {}
+      input.each do |key, value|
+        spec = properties[key.to_sym]
+        problem = check(key, value, spec)
+        return [ nil, problem ] if problem
+
+        arguments[key.to_sym] = value
+      end
+      [ arguments, nil ]
+    end
+
+    def check(key, value, spec)
+      case spec[:type]
+      when "integer"
+        "#{key} must be a whole number." unless value.is_a?(Integer)
+      else # "string"
+        return "#{key} must be text." unless value.is_a?(String)
+        return "#{key} is too long." if value.length > 100
+
+        "#{key} must be one of: #{spec[:enum].join(', ')}." if spec[:enum] && !spec[:enum].include?(value)
+      end
+    end
+
+    def result(payload)
+      json = payload.to_json
+      if json.length > MAX_RESULT_CHARS
+        json = { ok: true, truncated: true, note: "Result too large; ask for a narrower filter.",
+                 data_preview: json[0, MAX_RESULT_CHARS] }.to_json
+      end
+      { content: json, is_error: false }
+    end
+
+    def error(message)
+      { content: { ok: false, error: message }.to_json, is_error: true }
+    end
+  end
+end

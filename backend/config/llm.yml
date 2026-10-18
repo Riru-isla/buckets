@@ -1,0 +1,76 @@
+# AI providers and which ones each task uses, in order (fallbacks).
+#
+# Two adapters cover every provider:
+#   anthropic:         Claude, through the official Anthropic SDK
+#   openai_compatible: anything speaking the OpenAI chat-completions API
+#                      (OpenAI, DeepSeek, Kimi/Moonshot, Ollama, LM Studio...)
+#
+# A provider is used only when it is configured: a model, plus an API key
+# unless `requires_key: false` (local models). Keys come from the environment
+# (e.g. backend/.env, which git ignores) - never put them in this file.
+#
+# Change the order for a task with LLM_<TASK>_PROVIDERS, e.g.
+#   LLM_CHAT_PROVIDERS=local,claude
+
+default: &default
+  providers:
+    claude:
+      adapter: anthropic
+      api_key: <%= ENV["ANTHROPIC_API_KEY"] %>
+      model: <%= ENV.fetch("CLAUDE_MODEL", "claude-opus-5-5") %>
+      effort: <%= ENV.fetch("CLAUDE_EFFORT", "medium") %>
+    kimi:
+      adapter: openai_compatible
+      base_url: <%= ENV.fetch("KIMI_BASE_URL", "https://api.moonshot.ai/v1") %>
+      api_key: <%= ENV["KIMI_API_KEY"] %>
+      model: <%= ENV["KIMI_MODEL"] %>
+    deepseek:
+      adapter: openai_compatible
+      base_url: <%= ENV.fetch("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1") %>
+      api_key: <%= ENV["DEEPSEEK_API_KEY"] %>
+      model: <%= ENV["DEEPSEEK_MODEL"] %>
+    openai:
+      adapter: openai_compatible
+      base_url: <%= ENV.fetch("OPENAI_BASE_URL", "https://api.openai.com/v1") %>
+      api_key: <%= ENV["OPENAI_API_KEY"] %>
+      model: <%= ENV["OPENAI_MODEL"] %>
+    local:
+      adapter: openai_compatible
+      base_url: <%= ENV.fetch("OLLAMA_URL", "http://localhost:11434") %>/v1
+      model: <%= ENV["LOCAL_MODEL"] %>
+      requires_key: false
+  tasks:
+    chat:
+      providers: <%= ENV.fetch("LLM_CHAT_PROVIDERS", "claude,kimi,deepseek,openai,local") %>
+
+development:
+  <<: *default
+
+production:
+  <<: *default
+
+# Fixed, fake providers: tests never read real keys and never call a real API.
+test:
+  providers:
+    claude:
+      adapter: anthropic
+      api_key: test-anthropic-key
+      model: claude-opus-5-5
+      effort: medium
+    kimi:
+      adapter: openai_compatible
+      base_url: https://kimi.example.test/v1
+      api_key: test-kimi-key
+      model: kimi-test
+    local:
+      adapter: openai_compatible
+      base_url: http://local.example.test/v1
+      model: local-test
+      requires_key: false
+    unconfigured:
+      adapter: openai_compatible
+      base_url: https://nobody.example.test/v1
+      model: some-model
+  tasks:
+    chat:
+      providers: claude,kimi,unconfigured,local

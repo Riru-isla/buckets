@@ -1,0 +1,58 @@
+module Assistant
+  # Answers a question about the household's money. The model may call the
+  # read-only tools a few times to look things up, then answers.
+  #
+  #   history: [{ role: "user" | "assistant", content: "..." }, ...], ending with the question
+  #
+  # Earlier turns are sent as plain text only; tool calls and their results
+  # live only inside the turn that made them.
+  class Chat
+    MAX_TOOL_ROUNDS = 5
+
+    Reply = Data.define(:text, :provider, :model)
+
+    def self.call(household:, user:, history:)
+      new(household: household, user: user, history: history).call
+    end
+
+    def initialize(household:, user:, history:)
+      @household = household
+      @system = SystemPrompt.new(household: household, user: user).to_s
+      @tools = Tools.new(household)
+      @history = history.map { { role: it[:role].to_sym, text: it[:content] } }
+    end
+
+    def call
+      Llm::Client.new(task: :chat, household: @household).run { |provider| answer(provider) }
+    end
+
+    private
+
+    def answer(provider)
+      conversation = @history.dup
+      rounds = 0
+      loop do
+        allow_tools = rounds < MAX_TOOL_ROUNDS
+        response = provider.chat(system: @system, messages: conversation, tools: @tools.definitions, allow_tools: allow_tools)
+        if response.tool_calls.empty? || !allow_tools
+          return Reply.new(text: reply_text(response), provider: provider.name, model: response.model)
+        end
+
+        conversation << { role: :assistant, text: response.text, tool_calls: response.tool_calls, native: response.native }
+        conversation << { role: :tool_results, results: response.tool_calls.map { run_tool(it) } }
+        rounds += 1
+      end
+    end
+
+    def run_tool(call)
+      @tools.call(call[:name], call[:input]).merge(id: call[:id])
+    end
+
+    def reply_text(response)
+      return "I can't help with that request." if response.stop == :refusal
+      return response.text if response.text.present?
+
+      "Sorry, I couldn't put an answer together. Could you ask in a different way?"
+    end
+  end
+end

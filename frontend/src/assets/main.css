@@ -230,6 +230,7 @@ label.inline {
   font-weight: 400;
 }
 input,
+textarea,
 select {
   font: inherit;
   color: var(--text);
@@ -246,6 +247,7 @@ input[type='radio'] {
 }
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -1399,4 +1401,52 @@ input[type='checkbox'] {
 }
 .insight-table .difference-badge {
   margin-left: 0;
+}
+
+/* Assistant chat */
+.chat-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chat-message {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+}
+.chat-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-message.user {
+  align-self: flex-end;
+  background: var(--accent-soft);
+}
+.chat-message.assistant {
+  align-self: flex-start;
+  border: 1px solid var(--border);
+}
+.chat-meta {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.chat-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.chat-form textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+.chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
