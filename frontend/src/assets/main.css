@@ -1083,7 +1083,7 @@ input[type='checkbox'] {
 }
 
 /* Insights. Chart series colors come from the validated reference palette
-   (dataviz skill): slot 1 blue = spent, slot 2 orange = income. */
+   (dataviz skill): slot 1 blue = spent, slot 2 orange = unusual income. */
 :root {
   --series-1: #2a78d6;
   --series-2: #eb6834;
@@ -1311,10 +1311,15 @@ input[type='checkbox'] {
 .monthly-chart .so-far .bar-spent {
   opacity: 0.55;
 }
-.monthly-chart .tick-income {
-  stroke: var(--series-2);
-  stroke-width: 2.5;
+.monthly-chart .line-planned {
+  stroke: var(--muted);
+  stroke-width: 2;
   stroke-linecap: round;
+}
+.monthly-chart .marker-income {
+  fill: var(--series-2);
+  stroke: var(--surface); /* 2px ring keeps it legible over the bars */
+  stroke-width: 2;
 }
 .monthly-chart .hit {
   fill: transparent;
@@ -1349,10 +1354,16 @@ input[type='checkbox'] {
   border-radius: 2px;
   background: var(--series-1);
 }
-.key-income {
+.key-planned {
   width: 14px;
-  height: 3px;
-  border-radius: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--muted);
+}
+.key-income {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
   background: var(--series-2);
 }
 .chart-readout {

@@ -262,6 +262,10 @@ function share(amount, total) {
 
       <section class="card" aria-labelledby="months-title">
         <h2 id="months-title">Month by month</h2>
+        <p class="muted small-text">
+          Columns are what you spent, the gray line is what you planned in your buckets. A dot marks
+          a month with unusual income, like a sale or a bonus.
+        </p>
         <MonthlyChart :months="report.trend" />
       </section>
     </div>

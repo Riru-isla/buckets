@@ -114,14 +114,49 @@ describe('MiniBars', () => {
 describe('MonthlyChart', () => {
   const chart = (list = sampleInsights().trend) =>
     mount(MonthlyChart, { props: { months: list }, global: { plugins: [testingPinia()] } })
+  const month = (overrides) => ({
+    year: 2026,
+    month: 10,
+    planned: '3000.00',
+    spent: '1000.00',
+    income: '3000.00',
+    expected_income: '3000.00',
+    saved: null,
+    so_far: false,
+    ...overrides,
+  })
 
-  it('draws spent columns and income ticks on one euro axis with clean ticks', () => {
+  it('draws spent columns and the planned line on one euro axis with clean ticks', () => {
     const wrapper = chart()
     expect(wrapper.findAll('.bar-spent')).toHaveLength(2)
-    expect(wrapper.findAll('.tick-income')).toHaveLength(2)
+    expect(wrapper.findAll('.line-planned')).toHaveLength(2)
     expect(parts(wrapper, '.grid text')).toEqual(['0 €', '1 mil €', '2 mil €', '3 mil €'])
     expect(parts(wrapper, '.x-label')).toEqual(['Sep', 'Oct'])
     expect(wrapper.findAll('g.so-far')).toHaveLength(1)
+  })
+
+  it('marks only months with unusual income, and explains the marker in the legend', () => {
+    const wrapper = chart()
+    expect(wrapper.findAll('.marker-income')).toHaveLength(1) // September's +150 bonus
+    expect(parts(wrapper, '.chart-legend > span')).toEqual([
+      'Spent',
+      'Planned in buckets',
+      'Unusual income',
+    ])
+
+    const usual = chart([month(), month({ month: 11 })])
+    expect(usual.findAll('.marker-income')).toHaveLength(0)
+    expect(parts(usual, '.chart-legend > span')).toEqual(['Spent', 'Planned in buckets'])
+  })
+
+  it('marks less income only once the month is closed (the salary may not be in yet)', () => {
+    const wrapper = chart([
+      month({ income: '2500.00', so_far: false }),
+      month({ month: 11, income: '0.00', so_far: true }),
+      month({ month: 12, income: '3000.50', so_far: false }),
+    ])
+    expect(wrapper.findAll('.marker-income')).toHaveLength(1)
+    expect(wrapper.findAll('g')[1].find('.marker-income').exists()).toBe(true)
   })
 
   it('shows a month on hover or focus and clears it after', async () => {
@@ -132,43 +167,45 @@ describe('MonthlyChart', () => {
 
     await hits[0].trigger('mouseenter')
     expect(text(wrapper.get('.chart-readout'))).toBe(
-      'September 2026 · spent 1.904,74 € · income 3.000,00 € · saved 1.095,26 €',
+      'September 2026 · spent 1.904,74 € of 3.000,00 € planned · +150,00 € extra income · saved 1.095,26 €',
     )
     await hits[0].trigger('mouseleave')
     await hits[1].trigger('focus')
     expect(text(wrapper.get('.chart-readout'))).toBe(
-      'October 2026 (so far) · spent 1.682,95 € · income 3.000,00 €',
+      'October 2026 (so far) · spent 1.682,95 € of 3.000,00 € planned',
     )
     expect(wrapper.findAll('svg > g')[2].classes()).toContain('active')
     await hits[1].trigger('blur')
     expect(text(wrapper.get('.chart-readout'))).toContain('Hover or tap')
   })
 
+  it('explains less income than expected in the readout', async () => {
+    const wrapper = chart([month({ income: '2500.00' })])
+    await wrapper.get('.hit').trigger('mouseenter')
+    expect(text(wrapper.get('.chart-readout'))).toContain('500,00 € less income than expected')
+  })
+
   it('has a table with every value', () => {
     const rows = chart().findAll('tbody tr')
     expect(rows.map((r) => parts(r, 'th, td'))).toEqual([
-      ['September 2026', '3.000,00 €', '1.904,74 €', '1.095,26 €'],
-      ['October 2026 (so far)', '3.000,00 €', '1.682,95 €', 'at close'],
+      ['September 2026', '3.000,00 €', '1.904,74 €', '3.150,00 €', '1.095,26 €'],
+      ['October 2026 (so far)', '3.000,00 €', '1.682,95 €', '3.000,00 €', 'at close'],
     ])
   })
 
-  it('handles empty months, no income and big amounts', () => {
+  it('handles empty months, no plan and big amounts', () => {
     const wrapper = chart([
-      { year: 2026, month: 9, income: '0.00', spent: '0.00', saved: null, so_far: false },
-      { year: 2026, month: 10, income: '0.00', spent: '150000.00', saved: null, so_far: true },
+      month({ month: 9, planned: '0.00', spent: '0.00' }),
+      month({ planned: '0.00', spent: '150000.00' }),
     ])
     expect(wrapper.findAll('.bar-spent')).toHaveLength(1)
-    expect(wrapper.findAll('.tick-income')).toHaveLength(0)
+    expect(wrapper.findAll('.line-planned')).toHaveLength(0)
     expect(parts(wrapper, '.grid text').at(-1)).toBe('150 mil €')
 
-    const huge = chart([
-      { year: 2026, month: 10, income: '0.00', spent: '300000.00', saved: null, so_far: true },
-    ])
+    const huge = chart([month({ planned: '0.00', spent: '300000.00' })])
     expect(parts(huge, '.grid text').at(-1)).toBe('300 mil €')
 
-    const empty = chart([
-      { year: 2026, month: 10, income: '0.00', spent: '0.00', saved: null, so_far: true },
-    ])
+    const empty = chart([month({ planned: '0.00', spent: '0.00' })])
     expect(parts(empty, '.grid text')).toEqual(['0 €', '50 €'])
   })
 })

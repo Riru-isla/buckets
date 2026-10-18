@@ -137,12 +137,12 @@ RSpec.describe Insights::Report do
     ])
   end
 
-  it "shows income, spending and savings per month" do
+  it "shows plan, spending, income and savings per month" do
     expect(report[:trend]).to eq([
-      { id: september.id, year: 2026, month: 9, status: "closed", income: "3000.00", spent: "380.00",
-        saved: "1420.00", so_far: false },
-      { id: october.id, year: 2026, month: 10, status: "open", income: "0.00", spent: "370.00",
-        saved: nil, so_far: true }
+      { id: september.id, year: 2026, month: 9, status: "closed", planned: "1800.00", spent: "380.00",
+        income: "3000.00", expected_income: "3000.00", saved: "1420.00", so_far: false },
+      { id: october.id, year: 2026, month: 10, status: "open", planned: "1800.00", spent: "370.00",
+        income: "0.00", expected_income: "3000.00", saved: nil, so_far: true }
     ])
   end
 

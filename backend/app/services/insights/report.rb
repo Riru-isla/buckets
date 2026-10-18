@@ -25,6 +25,8 @@ module Insights
       @spent = expenses.group(:month_id).sum(:amount)
       @purchases = expenses.where.not(purchase_id: nil).group(:month_id).sum(:amount)
       @income = IncomeEntry.where(month_id: @months.map(&:id)).group(:month_id).sum(:real_amount)
+      @expected_income = IncomeEntry.where(month_id: @months.map(&:id)).group(:month_id).sum(:expected_amount)
+      @planned = BucketAllocation.where(month_id: @months.map(&:id)).group(:month_id).sum(:amount)
       @saved = SavingsMovement.where(month_id: @months.map(&:id), kind: %i[month_leftover overspending_cover])
                               .group(:month_id).sum(:amount)
     end
@@ -146,10 +148,13 @@ module Insights
       end.reject { BigDecimal(it[:total]).zero? }.sort_by { [ -BigDecimal(it[:spent]), -BigDecimal(it[:total]), it[:name] ] }
     end
 
+    # Per month: what was planned in buckets and spent, income (expected and
+    # real) and what went to savings at close.
     def trend
       @months.map do |m|
         month_info(m).merge(
-          income: money(@income[m.id]), spent: money(@spent[m.id]),
+          planned: money(@planned[m.id]), spent: money(@spent[m.id]),
+          income: money(@income[m.id]), expected_income: money(@expected_income[m.id]),
           saved: (money(@saved[m.id]) if m.closed?), so_far: m.open?
         )
       end
