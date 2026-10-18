@@ -3,7 +3,7 @@
 # Two adapters cover every provider:
 #   anthropic:         Claude, through the official Anthropic SDK
 #   openai_compatible: anything speaking the OpenAI chat-completions API
-#                      (OpenAI, DeepSeek, Kimi/Moonshot, Ollama, LM Studio...)
+#                      (OpenAI, DeepSeek, Kimi/Moonshot, Gemini, Ollama, LM Studio...)
 #
 # A provider is used only when it is configured: a model, plus an API key
 # unless `requires_key: false` (local models). Keys come from the environment
@@ -29,6 +29,13 @@ default: &default
       base_url: <%= ENV.fetch("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1") %>
       api_key: <%= ENV["DEEPSEEK_API_KEY"] %>
       model: <%= ENV["DEEPSEEK_MODEL"] %>
+    # Google's OpenAI-compatible endpoint. The free tier lets Google use what is
+    # sent to improve its products: fine for demo data, not for a real budget.
+    gemini:
+      adapter: openai_compatible
+      base_url: <%= ENV.fetch("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai") %>
+      api_key: <%= ENV["GEMINI_API_KEY"] %>
+      model: <%= ENV.fetch("GEMINI_MODEL", "gemini-2.5-flash") %>
     openai:
       adapter: openai_compatible
       base_url: <%= ENV.fetch("OPENAI_BASE_URL", "https://api.openai.com/v1") %>
@@ -41,7 +48,7 @@ default: &default
       requires_key: false
   tasks:
     chat:
-      providers: <%= ENV.fetch("LLM_CHAT_PROVIDERS", "claude,kimi,deepseek,openai,local") %>
+      providers: <%= ENV.fetch("LLM_CHAT_PROVIDERS", "claude,kimi,deepseek,gemini,openai,local") %>
 
 development:
   <<: *default

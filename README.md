@@ -99,10 +99,11 @@ signed-in household's data (`app/services/assistant/tools.rb`); it has no access
 that. Providers are tried in order, and the next one is used when one is down, rate limited or has a bad key. Only
 metadata (provider, model, latency, tokens, error) is logged in `llm_calls`, never questions or answers.
 
-- `LLM_CHAT_PROVIDERS` — order to try (default `claude,kimi,deepseek,openai,local`); providers without a key/model are skipped
+- `LLM_CHAT_PROVIDERS` — order to try (default `claude,kimi,deepseek,gemini,openai,local`); providers without a key/model are skipped
 - `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` (default `claude-opus-5-5`), `CLAUDE_EFFORT` (`low\|medium\|high`, default `medium`)
 - `KIMI_API_KEY`, `KIMI_MODEL`, `KIMI_BASE_URL` (default `https://api.moonshot.ai/v1`)
 - `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`
+- `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-2.5-flash`) — the free tier lets Google use what is sent to improve its products: demo data only
 - `OPENAI_API_KEY`, `OPENAI_MODEL`
 - `LOCAL_MODEL`, `OLLAMA_URL` (default `http://localhost:11434`) — any OpenAI-compatible local server, no key needed
 
