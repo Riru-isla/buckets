@@ -117,7 +117,13 @@ function share(amount, total) {
       </section>
 
       <section class="card" aria-labelledby="insight-buckets-title">
-        <h2 id="insight-buckets-title">Buckets</h2>
+        <h2 id="insight-buckets-title">
+          {{ report.previous ? 'Spending: this month vs last month' : 'Spending this month' }}
+        </h2>
+        <p v-if="report.previous" class="muted small-text legend-note">
+          The <span class="meter-tick-key" aria-hidden="true"></span> line on each bar marks what
+          you'd spent by the end of last month.
+        </p>
         <ul class="insight-rows">
           <li
             v-for="bucket in report.buckets"
@@ -151,10 +157,6 @@ function share(amount, total) {
             </p>
           </li>
         </ul>
-        <p v-if="report.previous" class="muted small-text legend-note">
-          <span class="meter-tick-key" aria-hidden="true"></span> marks what you'd spent by the end
-          of last month.
-        </p>
       </section>
 
       <section v-if="report.changes.length" class="card" aria-labelledby="changes-title">

@@ -223,6 +223,10 @@ describe('InsightsView', () => {
 
   it('compares buckets with last month and the usual amount', async () => {
     const { wrapper } = await mountView()
+    expect(text(wrapper.get('#insight-buckets-title'))).toBe('Spending: this month vs last month')
+    expect(text(wrapper.get('.legend-note'))).toBe(
+      "The line on each bar marks what you'd spent by the end of last month.",
+    )
     const rows = wrapper.get('[aria-labelledby="insight-buckets-title"]').findAll('.insight-row')
     expect(rows[1].classes()).toContain('bucket-violet')
     expect(parts(rows[0], '.row-head > span')).toEqual(['Savings', '500,00 € of 1.000,00 €'])
@@ -274,6 +278,7 @@ describe('InsightsView', () => {
     expect(wrapper.find('#tags-insight-title').exists()).toBe(false)
     expect(wrapper.text()).toContain('Nothing spent yet.')
     expect(wrapper.find('.legend-note').exists()).toBe(false)
+    expect(text(wrapper.get('#insight-buckets-title'))).toBe('Spending this month')
   })
 
   it('shows loading and errors', async () => {
