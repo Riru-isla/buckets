@@ -6,6 +6,7 @@ module Insights
     TREND_MONTHS = 6     # months shown in trends, the reported one included
     AVERAGE_MONTHS = 3   # months before the reported one used for "usual"
     CHANGES = 3          # biggest increases and decreases explained
+    CHANGE_THRESHOLD = BigDecimal("10") # smaller month-to-month differences are noise
     EXPLAINING = 5       # expenses listed per change
 
     def self.call(month)
@@ -33,6 +34,7 @@ module Insights
         month: month_info(@month).merge(so_far: @month.open?),
         previous: @previous && month_info(@previous),
         average_of: @average_months.size,
+        change_threshold: money(CHANGE_THRESHOLD),
         totals: totals,
         buckets: buckets,
         categories: categories,
@@ -82,13 +84,14 @@ module Insights
       rows.sort_by { [ -BigDecimal(it[:spent]), it[:name] ] }
     end
 
-    # Categories with the biggest change vs the previous month, with the
-    # expenses that explain it: what's new or bigger this month for an
-    # increase, what didn't come back for a decrease.
+    # Categories with the biggest change vs the previous month (at least
+    # CHANGE_THRESHOLD either way), with the expenses that explain it: what's
+    # new or bigger this month for an increase, what didn't come back for a
+    # decrease.
     def changes
       return [] unless @previous
 
-      deltas = categories.map { |c| [ c, BigDecimal(c[:spent]) - BigDecimal(c[:previous_spent]) ] }.reject { it[1].zero? }
+      deltas = categories.map { |c| [ c, BigDecimal(c[:spent]) - BigDecimal(c[:previous_spent]) ] }.select { it[1].abs >= CHANGE_THRESHOLD }
       increases = deltas.select { it[1].positive? }.sort_by { -it[1] }.first(CHANGES)
       decreases = deltas.select { it[1].negative? }.sort_by { it[1] }.first(CHANGES)
       (increases + decreases).map do |category, delta|

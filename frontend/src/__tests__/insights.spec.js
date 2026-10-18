@@ -243,12 +243,21 @@ describe('InsightsView', () => {
     const { wrapper } = await mountView()
     const changes = wrapper.findAll('.change')
     expect(text(wrapper.get('#changes-title'))).toBe('What changed since September 2026')
+    expect(text(wrapper.get('[aria-labelledby="changes-title"] p'))).toBe(
+      "Differences between months smaller than 10 € aren't shown. All categories are listed below.",
+    )
     expect(text(changes[0].get('h3'))).toBe('Hobbies ▲ +76,25 €')
     expect(changes[0].get('.change-amount').classes()).toContain('up')
     expect(parts(changes[0], 'li > *')).toEqual(['Games Workshop · new', '+57,50 €'])
     expect(text(changes[1].get('h3'))).toBe('Utilities ▼ -153,54 €')
     expect(changes[1].get('.change-amount').classes()).toContain('down')
     expect(text(changes[1].get('li'))).toContain('not paid yet')
+  })
+
+  it('says when nothing changed enough to show', async () => {
+    const { wrapper } = await mountView(sampleInsights({ changes: [] }))
+    expect(wrapper.text()).toContain('Nothing changed by 10 € or more.')
+    expect(wrapper.find('.changes').exists()).toBe(false)
   })
 
   it('lists categories against the biggest amount, and tags in a table', async () => {

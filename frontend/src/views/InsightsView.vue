@@ -1,10 +1,11 @@
 <script setup>
 import { computed, onMounted } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import { useInsightsStore } from '@/stores/insights'
 import { useAction } from '@/composables/useAction'
 import { bucketClass } from '@/utils/colors'
 import { monthLabel } from '@/utils/dates'
-import { compareAmounts, percentage } from '@/utils/money'
+import { compareAmounts, formatWhole, percentage } from '@/utils/money'
 import DifferenceBadge from '@/components/DifferenceBadge.vue'
 import MiniBars from '@/components/MiniBars.vue'
 import MoneyText from '@/components/MoneyText.vue'
@@ -19,10 +20,12 @@ const KINDS = {
   not_paid_yet: 'not paid yet',
 }
 
+const auth = useAuthStore()
 const insights = useInsightsStore()
 const { busy, error, run } = useAction()
 
 const report = computed(() => insights.report)
+const threshold = computed(() => formatWhole(report.value.change_threshold, auth.currency))
 const ordered = computed(() =>
   [...insights.months].sort((a, b) => a.starts_on.localeCompare(b.starts_on)),
 )
@@ -161,9 +164,16 @@ function share(amount, total) {
         </ul>
       </section>
 
-      <section v-if="report.changes.length" class="card" aria-labelledby="changes-title">
+      <section v-if="report.previous" class="card" aria-labelledby="changes-title">
         <h2 id="changes-title">What changed since {{ title(report.previous) }}</h2>
-        <div class="changes">
+        <p class="muted small-text">
+          Differences between months smaller than {{ threshold }} aren't shown. All categories are
+          listed below.
+        </p>
+        <p v-if="report.changes.length === 0" class="muted">
+          Nothing changed by {{ threshold }} or more.
+        </p>
+        <div v-else class="changes">
           <article v-for="change in report.changes" :key="change.category_id" class="change">
             <h3>
               {{ change.name }}

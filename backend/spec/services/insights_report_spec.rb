@@ -44,7 +44,8 @@ RSpec.describe Insights::Report do
     expect(report).to include(
       month: { id: october.id, year: 2026, month: 10, status: "open", so_far: true },
       previous: { id: september.id, year: 2026, month: 9, status: "closed" },
-      average_of: 1
+      average_of: 1,
+      change_threshold: "10.00"
     )
   end
 
@@ -106,6 +107,22 @@ RSpec.describe Insights::Report do
       household.current_month.expenses.expected.destroy_all
       utilities_change = described_class.call(october)[:changes].find { it[:name] == "Utilities" }
       expect(utilities_change[:expenses].sole).to include(kind: "gone")
+    end
+
+    it "leave out differences smaller than 10, either way" do
+      leisure = household.categories.find_by!(name: "Leisure")
+      spend("Cinema", "9.99", category: leisure)         # +9.99: not shown
+      spend("Lidl", "40.01")                             # groceries now -9.99 vs September: not shown
+      spend("Games Workshop", "10.00", category: hobbies) # hobbies stays well over
+
+      names = described_class.call(october)[:changes].map { it[:name] }
+      expect(names).to eq(%w[Hobbies Utilities])
+    end
+
+    it "show a difference of exactly 10" do
+      leisure = household.categories.find_by!(name: "Leisure")
+      spend("Cinema", "10.00", category: leisure)
+      expect(described_class.call(october)[:changes].map { it[:name] }).to include("Leisure")
     end
 
     it "are empty without a previous month" do

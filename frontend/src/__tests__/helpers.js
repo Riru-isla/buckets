@@ -157,6 +157,7 @@ export const sampleInsights = (overrides = {}) => ({
   month: { id: 11, year: 2026, month: 10, status: 'open', so_far: true },
   previous: { id: 10, year: 2026, month: 9, status: 'closed' },
   average_of: 3,
+  change_threshold: '10.00',
   totals: {
     income: '3000.00',
     spent: '1682.95',
