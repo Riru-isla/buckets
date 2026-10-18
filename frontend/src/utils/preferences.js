@@ -16,3 +16,22 @@ export function rememberBucket(id) {
     // Not remembered; the form falls back to the first bucket.
   }
 }
+
+const ASSISTANT_PROVIDER = 'buckets.assistantProvider'
+
+// The AI model picked in the assistant ('' = automatic).
+export function assistantProvider() {
+  try {
+    return localStorage.getItem(ASSISTANT_PROVIDER) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function rememberAssistantProvider(name) {
+  try {
+    localStorage.setItem(ASSISTANT_PROVIDER, name)
+  } catch {
+    // Not remembered; the assistant goes back to automatic next time.
+  }
+}

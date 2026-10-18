@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { lastBucket, rememberBucket } from '@/utils/preferences'
+import {
+  assistantProvider,
+  lastBucket,
+  rememberAssistantProvider,
+  rememberBucket,
+} from '@/utils/preferences'
 
 describe('preferences', () => {
   afterEach(() => localStorage.clear())
@@ -8,6 +13,12 @@ describe('preferences', () => {
     expect(lastBucket()).toBeNull()
     rememberBucket(42)
     expect(lastBucket()).toBe(42)
+  })
+
+  it('remembers the assistant model, automatic by default', () => {
+    expect(assistantProvider()).toBe('')
+    rememberAssistantProvider('gemini')
+    expect(assistantProvider()).toBe('gemini')
   })
 
   it('works without storage', () => {
@@ -19,5 +30,7 @@ describe('preferences', () => {
     })
     expect(() => rememberBucket(1)).not.toThrow()
     expect(lastBucket()).toBeNull()
+    expect(() => rememberAssistantProvider('claude')).not.toThrow()
+    expect(assistantProvider()).toBe('')
   })
 })

@@ -63,6 +63,25 @@ RSpec.describe Llm::Client do
     expect { client.run { |provider| provider.chat(**question) } }.to raise_error(Llm::NotConfigured, /chat/)
   end
 
+  it "asks a preferred provider first, keeping the others as fallbacks" do
+    claude = FakeLlmProvider.new(llm_response("Hi", model: "claude-opus-5-5"), name: "claude")
+    gemini = FakeLlmProvider.new(Llm::ProviderUnavailable.new("gemini: HTTP 429"), name: "gemini")
+    local = FakeLlmProvider.new(name: "local")
+    use_providers(claude, gemini, local)
+
+    answer = described_class.new(task: :chat, household: household, prefer: "gemini").run { it.chat(**question) }
+
+    expect(answer.model).to eq("claude-opus-5-5")
+    expect(LlmCall.order(:id).pluck(:provider)).to eq(%w[gemini claude])
+    expect(local.requests).to be_empty
+  end
+
+  it "refuses a preferred provider the task can't use" do
+    use_providers(FakeLlmProvider.new(name: "claude"))
+    expect { described_class.new(task: :chat, prefer: "gemini").run { it.chat(**question) } }
+      .to raise_error(Llm::UnknownProvider, "gemini is not available for chat")
+  end
+
   it "exposes the provider's name and model to the block" do
     use_providers(FakeLlmProvider.new(name: "claude", model: "claude-opus-5-5"))
     expect(client.run { |provider| [ provider.name, provider.model ] }).to eq([ "claude", "claude-opus-5-5" ])

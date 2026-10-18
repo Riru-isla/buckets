@@ -11,12 +11,14 @@ module Assistant
 
     Reply = Data.define(:text, :provider, :model)
 
-    def self.call(household:, user:, history:)
-      new(household: household, user: user, history: history).call
+    # provider: name of the provider to ask first (nil = the configured order)
+    def self.call(household:, user:, history:, provider: nil)
+      new(household: household, user: user, history: history, provider: provider).call
     end
 
-    def initialize(household:, user:, history:)
+    def initialize(household:, user:, history:, provider: nil)
       @household = household
+      @provider = provider
       @system = SystemPrompt.new(household: household, user: user).to_s
       @tools = Tools.new(household)
       @history = history.map { { role: it[:role].to_sym, text: it[:content] } }
@@ -24,7 +26,7 @@ module Assistant
     end
 
     def call
-      reply = Llm::Client.new(task: :chat, household: @household).run { |provider| answer(provider) }
+      reply = Llm::Client.new(task: :chat, household: @household, prefer: @provider).run { |provider| answer(provider) }
       @transcript.answer(reply)
       reply
     end

@@ -77,7 +77,8 @@ Auth is JWT-based so web and a future iOS app share it:
 | GET/PATCH/DELETE | `/api/v1/purchases/:id` | ✓ | with every payment; delete only while nothing is paid |
 | POST | `/api/v1/purchases/:id/payments` | ✓ | extra payment from savings or elsewhere |
 | GET | `/api/v1/purchases/:id/simulation?extra=` | ✓ | what an extra payment would change |
-| POST | `/api/v1/assistant/chat` | ✓ | `messages: [{role: user\|assistant, content}]` (1–20, alternating, ending with the question) → `{ reply: { text, provider, model } }`; 20 questions/minute per user; `503 ai_not_configured\|ai_unavailable` |
+| GET | `/api/v1/assistant/providers` | ✓ | `{ providers: [{ name, model }] }`: the AI providers that can answer, in fallback order |
+| POST | `/api/v1/assistant/chat` | ✓ | `messages: [{role: user\|assistant, content}]` (1–20, alternating, ending with the question), optional `provider` asked first (others stay as fallbacks; `422 invalid_provider` if unknown) → `{ reply: { text, provider, model } }`; 20 questions/minute per user; `503 ai_not_configured\|ai_unavailable` |
 
 The month payload includes `expected_income`, `real_income`, `total_allocated` and `unallocated` (expected income − allocations), plus `total_spent`, `total_expected_expenses` and `left_to_spend`. Each allocation has `spent`, `expected`, `remaining` and `free` (remaining minus still-expected expenses).
 

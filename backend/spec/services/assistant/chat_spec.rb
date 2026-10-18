@@ -50,6 +50,17 @@ RSpec.describe Assistant::Chat do
     expect(provider.requests.map { it[:allow_tools] }).to eq([ true ] * described_class::MAX_TOOL_ROUNDS + [ false ])
   end
 
+  it "asks the chosen provider first" do
+    claude = FakeLlmProvider.new(name: "claude")
+    gemini = FakeLlmProvider.new(llm_response("Hola"), name: "gemini")
+    allow(Llm::Config).to receive(:providers_for).with(:chat).and_return([ claude, gemini ])
+
+    reply = described_class.call(household: household, user: user, history: history, provider: "gemini")
+
+    expect(reply.provider).to eq("gemini")
+    expect(claude.requests).to be_empty
+  end
+
   it "replies politely to refusals and empty answers" do
     expect(ask(llm_response("", stop: :refusal)).first.text).to eq("I can't help with that request.")
     expect(ask(llm_response("  ")).first.text).to start_with("Sorry, I couldn't put an answer together.")

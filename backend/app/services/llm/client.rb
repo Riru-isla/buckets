@@ -8,14 +8,17 @@ module Llm
   #
   # The block may call the provider several times (a tool loop). If the
   # provider fails halfway, the whole block starts again on the next provider.
+  #
+  # prefer: a provider name to try first; the others stay behind it as fallbacks.
   class Client
-    def initialize(task:, household: nil)
+    def initialize(task:, household: nil, prefer: nil)
       @task = task
       @household = household
+      @prefer = prefer
     end
 
     def run
-      providers = Config.providers_for(@task)
+      providers = ordered(Config.providers_for(@task))
       raise NotConfigured, "No AI provider is configured for #{@task}" if providers.empty?
 
       failures = []
@@ -25,6 +28,17 @@ module Llm
         failures << e.message
       end
       raise AllProvidersFailed, failures.join("; ")
+    end
+
+    private
+
+    def ordered(providers)
+      return providers unless @prefer
+
+      chosen = providers.find { it.name == @prefer }
+      raise UnknownProvider, "#{@prefer} is not available for #{@task}" unless chosen
+
+      [ chosen, *providers.reject { it.name == @prefer } ]
     end
 
     # Wraps a provider to log each call's metadata (never its content).

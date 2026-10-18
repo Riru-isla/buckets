@@ -7,7 +7,7 @@ import AssistantPanel from '@/components/AssistantPanel.vue'
 
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: { post: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn() },
 }))
 
 const reply = (text, provider = 'claude') => ({ reply: { text, provider, model: 'm' } })
@@ -19,9 +19,17 @@ const conversation = (n) =>
     { role: 'assistant', content: `a${i}`, provider: 'claude' },
   ]).flat()
 
+const providers = [
+  { name: 'claude', model: 'claude-opus-5-5' },
+  { name: 'gemini', model: 'gemini-flash-latest' },
+  { name: 'local', model: 'buckets-qwen7b' },
+]
+
 beforeEach(() => {
+  localStorage.clear()
   setActivePinia(createPinia())
   api.post.mockReset()
+  api.get.mockReset().mockResolvedValue({ providers: [] })
 })
 
 describe('assistant store', () => {
@@ -57,6 +65,36 @@ describe('assistant store', () => {
     expect(assistant.busy).toBe(false)
   })
 
+  it('asks the chosen model first, remembering the choice', async () => {
+    api.post.mockResolvedValue(reply('ok', 'gemini'))
+    const assistant = useAssistantStore()
+    expect(assistant.provider).toBe('')
+
+    assistant.choose('gemini')
+    await assistant.ask('Hi')
+
+    expect(api.post.mock.calls[0][1]).toMatchObject({ provider: 'gemini' })
+    expect(localStorage.getItem('buckets.assistantProvider')).toBe('gemini')
+    setActivePinia(createPinia())
+    expect(useAssistantStore().provider).toBe('gemini')
+  })
+
+  it('loads the models that can answer, forgetting a remembered one that is gone', async () => {
+    api.get.mockResolvedValue({ providers })
+    localStorage.setItem('buckets.assistantProvider', 'kimi')
+    const assistant = useAssistantStore()
+
+    await assistant.loadProviders()
+
+    expect(api.get).toHaveBeenCalledWith('/assistant/providers')
+    expect(assistant.providers).toEqual(providers)
+    expect(assistant.provider).toBe('')
+
+    assistant.choose('local')
+    await assistant.loadProviders()
+    expect(assistant.provider).toBe('local')
+  })
+
   it('sends only the latest 9 questions and answers with the new question', async () => {
     api.post.mockResolvedValue(reply('ok'))
     const assistant = useAssistantStore()
@@ -64,6 +102,7 @@ describe('assistant store', () => {
 
     await assistant.ask('new')
 
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('provider')
     const sent = api.post.mock.calls[0][1].messages
     expect(sent).toHaveLength(19)
     expect(sent[0]).toEqual({ role: 'user', content: 'q3' })
@@ -127,6 +166,41 @@ describe('AssistantPanel', () => {
     useAssistantStore().open = false
     await flushPromises()
     expect(wrapper.find('[role="dialog"]').isVisible()).toBe(false)
+  })
+
+  it('offers a model picker once the models are loaded', async () => {
+    api.get.mockResolvedValue({ providers })
+    await mountOpen()
+
+    const select = wrapper.get('select#assistant-model')
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'Auto (Claude → Gemini → Local model)',
+      'Claude · claude-opus-5-5',
+      'Gemini · gemini-flash-latest',
+      'Local model · buckets-qwen7b',
+    ])
+
+    await select.setValue('gemini')
+    expect(useAssistantStore().provider).toBe('gemini')
+
+    useAssistantStore().open = false
+    await flushPromises()
+    useAssistantStore().open = true
+    await flushPromises()
+    expect(api.get).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the picker with a single model or when the list fails to load', async () => {
+    api.get.mockResolvedValue({ providers: providers.slice(0, 1) })
+    await mountOpen()
+    expect(wrapper.find('select').exists()).toBe(false)
+    wrapper.unmount()
+
+    setActivePinia(createPinia())
+    api.get.mockRejectedValue(new Error('offline'))
+    await mountOpen()
+    expect(wrapper.find('select').exists()).toBe(false)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
   it('explains what the assistant does before the first question', async () => {

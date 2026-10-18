@@ -17,6 +17,9 @@ module Llm
   # No provider is configured for the task (no keys / models set).
   class NotConfigured < Error; end
 
+  # A provider was asked for by name but isn't one the task can use.
+  class UnknownProvider < Error; end
+
   # Every configured provider failed.
   class AllProvidersFailed < Error; end
 

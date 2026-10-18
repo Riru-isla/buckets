@@ -14,19 +14,30 @@ module Api
       rescue_from(Llm::AllProvidersFailed) do
         render_error(:service_unavailable, "ai_unavailable", "The assistant is unavailable right now. Try again in a moment.")
       end
+      rescue_from(Llm::UnknownProvider) do
+        render_error(:unprocessable_content, "invalid_provider", "That AI model isn't available. Pick another one.")
+      end
       rescue_from(Llm::RequestRejected) do
         render_error(:bad_gateway, "ai_request_rejected", "The assistant couldn't process that question.")
       end
 
+      # GET /api/v1/assistant/providers
+      # -> { providers: [{ name, model }] } the AI providers that can answer, in fallback order
+      def providers
+        render json: { providers: Llm::Config.providers_for(:chat).map { { name: it.name, model: it.model } } }
+      end
+
       # POST /api/v1/assistant/chat
-      #   { messages: [{ role: "user" | "assistant", content: "..." }, ...] }  (ends with the user's question)
+      #   { messages: [{ role: "user" | "assistant", content: "..." }, ...], provider: "claude" (optional) }
+      #   messages end with the user's question; provider is asked first, the others stay as fallbacks
       # -> { reply: { text, provider, model } }
       def chat
         history = read_history
         problem = invalid_history(history)
         return render_error(:unprocessable_content, "invalid_messages", problem) if problem
 
-        reply = ::Assistant::Chat.call(household: current_household, user: current_user, history: history)
+        reply = ::Assistant::Chat.call(household: current_household, user: current_user, history: history,
+                                       provider: params[:provider].presence&.to_s)
         render json: { reply: { text: reply.text, provider: reply.provider, model: reply.model } }
       end
 

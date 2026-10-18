@@ -8,8 +8,9 @@ const PROVIDERS = {
   claude: 'Claude',
   kimi: 'Kimi',
   deepseek: 'DeepSeek',
+  gemini: 'Gemini',
   openai: 'ChatGPT',
-  local: 'a local model',
+  local: 'Local model',
 }
 
 const assistant = useAssistantStore()
@@ -18,6 +19,10 @@ const input = ref(null)
 const log = ref(null)
 
 const canAsk = computed(() => !assistant.busy && question.value.trim() !== '')
+// e.g. "Auto (Claude → Gemini → Local model)"
+const autoLabel = computed(
+  () => `Auto (${assistant.providers.map((p) => providerName(p.name)).join(' → ')})`,
+)
 
 function providerName(provider) {
   return PROVIDERS[provider] ?? provider
@@ -28,6 +33,8 @@ watch(
   () => assistant.open,
   async (open) => {
     if (!open) return
+    // The model picker is a convenience: without the list, the panel still works.
+    if (!assistant.providers) assistant.loadProviders().catch(() => {})
     await nextTick()
     input.value.focus()
     scrollToEnd()
@@ -74,6 +81,21 @@ function onKeydown(event) {
   >
     <header class="assistant-header">
       <h2 id="assistant-title">Assistant</h2>
+      <template v-if="assistant.providers?.length > 1">
+        <label for="assistant-model" class="visually-hidden">AI model</label>
+        <select
+          id="assistant-model"
+          class="assistant-model"
+          :value="assistant.provider"
+          :disabled="assistant.busy"
+          @change="assistant.choose($event.target.value)"
+        >
+          <option value="">{{ autoLabel }}</option>
+          <option v-for="p in assistant.providers" :key="p.name" :value="p.name">
+            {{ providerName(p.name) }} · {{ p.model }}
+          </option>
+        </select>
+      </template>
       <button
         v-if="assistant.messages.length"
         type="button"

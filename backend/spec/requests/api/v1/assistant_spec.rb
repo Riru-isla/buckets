@@ -1,5 +1,22 @@
 require "rails_helper"
 
+RSpec.describe "GET /api/v1/assistant/providers" do
+  it "lists the providers that can answer, in fallback order, without keys" do
+    get "/api/v1/assistant/providers", headers: auth_headers(create(:user))
+
+    expect(response).to have_http_status(:ok)
+    expect(json["providers"]).to eq([ { "name" => "claude", "model" => "claude-opus-5-5" },
+                                      { "name" => "kimi", "model" => "kimi-test" },
+                                      { "name" => "local", "model" => "local-test" } ])
+    expect(response.body).not_to include("key")
+  end
+
+  it "requires being signed in" do
+    get "/api/v1/assistant/providers"
+    expect(response).to have_http_status(:unauthorized)
+  end
+end
+
 RSpec.describe "POST /api/v1/assistant/chat" do
   let(:household) { create(:household) }
   let(:headers) { auth_headers(create(:user, household: household)) }
@@ -21,6 +38,17 @@ RSpec.describe "POST /api/v1/assistant/chat" do
     expect(response).to have_http_status(:ok)
     expect(json["reply"]).to eq("text" => "500 €", "provider" => "claude", "model" => "claude-opus-5-5")
     expect(LlmCall.sole).to have_attributes(household_id: household.id, task: "chat", status: "success")
+  end
+
+  it "asks the chosen provider first, and refuses unknown ones" do
+    use_providers(FakeLlmProvider.new(name: "claude"), FakeLlmProvider.new(llm_response("Hola"), name: "kimi"))
+
+    post "/api/v1/assistant/chat", params: { messages: question, provider: "kimi" }, headers: headers, as: :json
+    expect(json.dig("reply", "provider")).to eq("kimi")
+
+    post "/api/v1/assistant/chat", params: { messages: question, provider: "gpt-9" }, headers: headers, as: :json
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(json.dig("error", "code")).to eq("invalid_provider")
   end
 
   it "requires being signed in" do

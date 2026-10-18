@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { api } from '@/api/client'
+import { assistantProvider, rememberAssistantProvider } from '@/utils/preferences'
 
 // The server keeps no conversation: the whole history is sent with each question.
 // It accepts at most 20 messages, so only the latest 9 questions and answers go
@@ -9,7 +10,16 @@ const RECENT = 18
 // The AI assistant: whether its panel is open and the conversation, kept while
 // the app is open (so it survives closing the panel and moving between pages).
 export const useAssistantStore = defineStore('assistant', {
-  state: () => ({ open: false, messages: [], busy: false, error: '' }),
+  // providers: the AI models that can answer, in fallback order (null until loaded)
+  // provider: the one picked in the panel, asked first ('' = that order)
+  state: () => ({
+    open: false,
+    messages: [],
+    busy: false,
+    error: '',
+    providers: null,
+    provider: assistantProvider(),
+  }),
 
   actions: {
     toggle() {
@@ -18,6 +28,18 @@ export const useAssistantStore = defineStore('assistant', {
 
     close() {
       this.open = false
+    },
+
+    async loadProviders() {
+      const { providers } = await api.get('/assistant/providers')
+      this.providers = providers
+      // A remembered model that is no longer set up goes back to automatic.
+      if (this.provider && !providers.some((p) => p.name === this.provider)) this.choose('')
+    },
+
+    choose(provider) {
+      this.provider = provider
+      rememberAssistantProvider(provider)
     },
 
     // Adds the question, asks, and adds the answer. If asking fails, the
@@ -30,6 +52,7 @@ export const useAssistantStore = defineStore('assistant', {
       try {
         const { reply } = await api.post('/assistant/chat', {
           messages: [...history, { role: 'user', content: question }],
+          ...(this.provider && { provider: this.provider }),
         })
         this.messages.push({ role: 'assistant', content: reply.text, provider: reply.provider })
         return true
