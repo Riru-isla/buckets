@@ -158,17 +158,24 @@ function remove(goal) {
             </div>
           </form>
           <div v-else class="goal-actions">
-            <button type="button" class="link" @click="start('add', goal)">Add money</button>
-            <button type="button" class="link" @click="start('remove', goal)">
-              Take money out
-            </button>
-            <button type="button" class="link" @click="start('edit', goal)">Edit</button>
-            <ConfirmButton
-              label="Remove"
-              prompt="Remove this goal? Its money goes back to free savings."
-              confirm-label="Remove"
-              @confirm="remove(goal)"
-            />
+            <span class="goal-money">
+              <button type="button" class="link" @click="start('add', goal)">Add money</button>
+              <span class="separator" aria-hidden="true">|</span>
+              <button type="button" class="link" @click="start('remove', goal)">
+                Take money out
+              </button>
+            </span>
+            <span class="goal-manage">
+              <button type="button" class="link muted-link" @click="start('edit', goal)">
+                Edit
+              </button>
+              <ConfirmButton
+                label="Remove"
+                prompt="Remove this goal? Its money goes back to free savings."
+                confirm-label="Remove"
+                @confirm="remove(goal)"
+              />
+            </span>
           </div>
         </template>
       </li>

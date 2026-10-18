@@ -41,11 +41,13 @@ async function submit() {
 <template>
   <main class="page">
     <header class="page-header">
-      <p class="eyebrow">Savings fund</p>
-      <h1 v-if="savings.balance !== null"><MoneyText :amount="savings.balance" /></h1>
+      <p class="eyebrow">{{ savings.goals.length ? 'Free savings' : 'Savings fund' }}</p>
+      <h1 v-if="savings.balance !== null">
+        <MoneyText :amount="savings.free ?? savings.balance" />
+      </h1>
       <p v-if="savings.goals.length" class="fund-split">
-        <span><MoneyText :amount="savings.free" /> free</span>
-        <span><MoneyText :amount="savings.setAside" /> set aside for goals</span>
+        Free to use or set aside. You also have <MoneyText :amount="savings.setAside" /> set aside
+        for goals, for a total of <MoneyText :amount="savings.balance" />.
       </p>
       <p class="muted">
         What you've put aside over the months. Leftovers go here when you close a month.

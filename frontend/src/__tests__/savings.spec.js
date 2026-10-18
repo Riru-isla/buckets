@@ -169,6 +169,13 @@ describe('SavingsView', () => {
     expect(rows[1].classes()).toEqual(expect.arrayContaining(['colored-row', 'bucket-violet']))
   })
 
+  it('shows the whole fund as one number without goals', async () => {
+    const { wrapper } = await mountView({ ...fund, free: null })
+    expect(wrapper.get('.eyebrow').text()).toBe('Savings fund')
+    expect(wrapper.get('h1').text()).toBe('250,00 €')
+    expect(wrapper.find('.fund-split').exists()).toBe(false)
+  })
+
   it('has an empty state and no balance before loading', async () => {
     const { wrapper } = await mountView({ balance: null, movements: [] })
     expect(wrapper.find('h1').exists()).toBe(false)
@@ -242,12 +249,13 @@ describe('SavingsView with goals', () => {
     return { wrapper, savings: useSavingsStore() }
   }
 
-  it('splits the fund into free and set aside, and names goals in the history', async () => {
+  it('shows free savings first, then what is set aside and the total, and names goals in the history', async () => {
     const { wrapper } = await mountView()
-    expect(wrapper.findAll('.fund-split > span').map((s) => s.text())).toEqual([
-      '0,00 € free',
-      '250,00 € set aside for goals',
-    ])
+    expect(wrapper.get('.eyebrow').text()).toBe('Free savings')
+    expect(wrapper.get('h1').text()).toBe('0,00 €')
+    expect(wrapper.get('.fund-split').text().replace(/\s+/g, ' ')).toBe(
+      'Free to use or set aside. You also have 250,00 € set aside for goals, for a total of 250,00 €.',
+    )
     expect(wrapper.get('.movement .expense-meta').text()).toBe('3 Nov · BMW · balance 250,00 €')
   })
 

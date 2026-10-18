@@ -1566,11 +1566,7 @@ input[type='checkbox'] {
 
 /* Savings: free vs set aside, and goals */
 .fund-split {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
   margin: 4px 0 0;
-  font-weight: 600;
 }
 .goal-list {
   list-style: none;
@@ -1612,4 +1608,23 @@ input[type='checkbox'] {
 }
 .goal-move p {
   margin: 0;
+}
+
+/* Goal actions: money moves on the left, managing the goal on the right */
+.goal-money,
+.goal-manage {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.goal-manage {
+  margin-left: auto;
+  gap: 16px;
+}
+.goal-actions .separator {
+  color: var(--muted);
+}
+button.link.muted-link {
+  color: var(--muted);
 }
