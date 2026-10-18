@@ -5,6 +5,7 @@ import { useAction } from '@/composables/useAction'
 import { bucketClass } from '@/utils/colors'
 import { monthLabel } from '@/utils/dates'
 import { compareAmounts, percentage } from '@/utils/money'
+import DifferenceBadge from '@/components/DifferenceBadge.vue'
 import MiniBars from '@/components/MiniBars.vue'
 import MoneyText from '@/components/MoneyText.vue'
 import MonthlyChart from '@/components/MonthlyChart.vue'
@@ -154,6 +155,7 @@ function share(amount, total) {
               >
                 · usually <MoneyText :amount="bucket.average_spent"
               /></template>
+              <DifferenceBadge :spent="bucket.spent" :previous="bucket.previous_spent" />
             </p>
           </li>
         </ul>

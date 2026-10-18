@@ -232,8 +232,11 @@ describe('InsightsView', () => {
     expect(parts(rows[0], '.row-head > span')).toEqual(['Savings', '500,00 € of 1.000,00 €'])
     expect(rows[0].get('.meter-spent').attributes('style')).toContain('width: 50%')
     expect(rows[1].get('.meter-tick').attributes('style')).toContain('left: 51.7')
-    expect(text(rows[0].get('p'))).toBe('Last month 500,00 € · usually 366,67 €')
-    expect(text(rows[1].get('p'))).toBe('Last month 517,72 €')
+    expect(text(rows[0].get('p'))).toContain('Last month 500,00 € · usually 366,67 €')
+    expect(text(rows[0].get('.difference-badge'))).toBe('same as last month')
+    expect(text(rows[1].get('p'))).toContain('Last month 517,72 €')
+    expect(text(rows[1].get('.difference-badge'))).toBe('+68 €')
+    expect(rows[1].get('.difference-badge').classes()).toContain('good')
   })
 
   it('explains what changed', async () => {
