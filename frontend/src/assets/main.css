@@ -1628,3 +1628,18 @@ input[type='checkbox'] {
 button.link.muted-link {
   color: var(--muted);
 }
+
+/* Forms the assistant filled in */
+.chat-action {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+}
+.chat-action button.link {
+  margin-left: 4px;
+}
+.prefill-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+}

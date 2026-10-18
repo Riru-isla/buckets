@@ -1,11 +1,13 @@
 module Assistant
-  # The only things the AI can do: read this household's data.
+  # The only things the AI can do: read this household's data, and fill in the
+  # app's forms for the user to review (the user always saves; the AI never does).
   #
   # Guardrails, all enforced here rather than trusted to the model:
   # - allowlist: only the tools defined below can run; anything else is an error
   # - validated input: unknown keys, wrong types and bad values are rejected
   # - scoped: every query goes through the household; other ids are "not found"
-  # - read-only: no tool writes anything
+  # - read-only: no tool writes anything; prefill tools only return form values,
+  #   which the app shows in its own form for the user to check and save
   # - bounded: results are capped in size
   class Tools
     MAX_RESULT_CHARS = 30_000
@@ -76,6 +78,35 @@ module Assistant
         input_schema: { type: "object", properties: {}, required: [], additionalProperties: false }
       },
       {
+        name: "prefill_purchase_form",
+        description: "Opens the app's \"new purchase\" form filled in with these values, for the user to check " \
+                     "and save themselves (nothing is saved by this tool). Use it when the user wants to add a " \
+                     "purchase: something bought outright from savings, or paid in parts (an optional upfront " \
+                     "payment plus a monthly payment from a bucket). Leave out what the user didn't say; the form " \
+                     "has defaults. Bucket, category and goal are names from get_overview / get_savings.",
+        input_schema: {
+          type: "object",
+          properties: {
+            name: { type: "string", description: "What is bought, e.g. \"Xbox\"." },
+            total_amount: { type: "number", description: "Everything it costs in total, e.g. 1500." },
+            how: { type: "string", enum: %w[outright parts existing],
+                   description: "outright: all at once from savings; parts: monthly payments (optionally with an " \
+                                "upfront payment); existing: already being paid off before using Buckets." },
+            upfront_amount: { type: "number", description: "Paid at the start (parts) or already paid (existing)." },
+            upfront_from: { type: "string", enum: %w[free_savings goal elsewhere],
+                            description: "Where the upfront (or outright) money comes from. Default free_savings." },
+            goal: { type: "string", description: "The savings goal's name, when upfront_from is goal." },
+            monthly_amount: { type: "number", description: "Monthly payment (parts and existing)." },
+            bucket: { type: "string", description: "Bucket name the monthly payment comes from." },
+            category: { type: "string", description: "Category name, e.g. Shopping." },
+            first_payment: { type: "string", enum: %w[this_month next_month],
+                             description: "When the first monthly payment is due. Default next_month." },
+            note: { type: "string", description: "Optional note." }
+          },
+          required: %w[name total_amount], additionalProperties: false
+        }
+      },
+      {
         name: "list_purchases",
         description: "Big things paid outright or in parts: total, paid so far, what is left, monthly payment, " \
                      "the bucket paying it and when the last payment is expected.",
@@ -93,13 +124,17 @@ module Assistant
 
     # Runs a tool the model asked for. Returns { content: "<json>", is_error: }.
     def call(name, input)
+      @action = nil
       definition = DEFINITIONS.find { it[:name] == name }
       return error("Unknown tool \"#{name}\". Available: #{DEFINITIONS.map { it[:name] }.join(', ')}") unless definition
 
       arguments, problem = validate(definition[:input_schema], input)
       return error(problem) if problem
 
-      result({ ok: true, data: send(name, **arguments) })
+      data = send(name, **arguments)
+      result({ ok: true, data: data }).merge(@action ? { action: @action } : {})
+    rescue Prefill::Purchase::Invalid => e
+      error(e.message)
     rescue ActiveRecord::RecordNotFound
       error("Not found: no such id in this household. Leave month_id out for the open month, or use the ids " \
             "from list_months / get_overview. This error does not mean there is no data.")
@@ -211,6 +246,12 @@ module Assistant
       @household.purchases.includes(:category, :bucket).order(:completed_at, :started_on).map { PurchaseSerializer.call(it) }
     end
 
+    # Fills in the app's form: the action goes to the app, the values back to the model.
+    def prefill_purchase_form(**)
+      @action = Prefill::Purchase.new(@household).call(**)
+      { prefilled: @action[:values], note: Prefill::Purchase::NOTE }
+    end
+
     def find_month(month_id)
       month_id ? @household.months.find(month_id) : @household.current_month!
     end
@@ -223,6 +264,9 @@ module Assistant
       properties = schema[:properties]
       unknown = input.keys - properties.keys.map(&:to_s)
       return [ nil, "Unknown parameter(s): #{unknown.join(', ')}." ] if unknown.any?
+
+      missing = schema[:required] - input.keys
+      return [ nil, "Missing parameter(s): #{missing.join(', ')}." ] if missing.any?
 
       arguments = {}
       input.each do |key, value|
@@ -239,6 +283,8 @@ module Assistant
       case spec[:type]
       when "integer"
         "#{key} must be a whole number." unless value.is_a?(Integer)
+      when "number" # amounts: models send 1500, 99.9 or "1500"; the tool checks the value itself
+        "#{key} must be a number." unless value.is_a?(Numeric) || value.is_a?(String)
       else # "string"
         return "#{key} must be text." unless value.is_a?(String)
         return "#{key} is too long." if value.length > 100

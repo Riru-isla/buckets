@@ -37,8 +37,23 @@ RSpec.describe "POST /api/v1/assistant/chat" do
     ask([ *question, { role: "assistant", content: "Which month?" }, { role: "user", content: "This one" } ])
 
     expect(response).to have_http_status(:ok)
-    expect(json["reply"]).to eq("text" => "500 €", "provider" => "claude", "model" => "claude-opus-5-5")
+    expect(json["reply"]).to eq("text" => "500 €", "provider" => "claude", "model" => "claude-opus-5-5", "action" => nil)
     expect(LlmCall.sole).to have_attributes(household_id: household.id, task: "chat", status: "success")
+  end
+
+  it "returns the form to open prefilled when the assistant fills one in" do
+    create(:bucket, household: household, name: "Savings")
+    use_providers(FakeLlmProvider.new(
+      llm_response(tool_calls: [ tool_call("prefill_purchase_form", { "name" => "Xbox", "total_amount" => 1500,
+                                                                       "monthly_amount" => 100, "bucket" => "savings" }) ]),
+      llm_response("I've filled in the form: check it and click Save.")
+    ))
+
+    ask
+
+    expect(json.dig("reply", "action")).to include("type" => "prefill", "form" => "purchase", "path" => "/purchases/new")
+    expect(json.dig("reply", "action", "values")).to include("name" => "Xbox", "total_amount" => "1500.00")
+    expect(household.purchases).to be_empty
   end
 
   it "asks the chosen provider first, and refuses unknown ones" do

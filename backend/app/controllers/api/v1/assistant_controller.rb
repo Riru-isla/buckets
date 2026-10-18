@@ -28,7 +28,8 @@ module Api
       # POST /api/v1/assistant/chat
       #   { messages: [{ role: "user" | "assistant", content: "..." }, ...], provider: "claude" (optional) }
       #   messages end with the user's question; provider is asked first, the others stay as fallbacks
-      # -> { reply: { text, provider, model } }
+      # -> { reply: { text, provider, model, action } }
+      #    action: nil, or { type: "prefill", form:, path:, values: } for the app to open that form filled in
       def chat
         history = read_history
         problem = invalid_history(history)
@@ -36,7 +37,7 @@ module Api
 
         reply = ::Assistant::Chat.call(household: current_household, user: current_user, history: history,
                                        provider: params[:provider].presence&.to_s)
-        render json: { reply: { text: reply.text, provider: reply.provider, model: reply.model } }
+        render json: { reply: reply.to_h }
       end
 
       private

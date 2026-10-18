@@ -12,6 +12,8 @@ const RECENT = 18
 export const useAssistantStore = defineStore('assistant', {
   // providers: the AI models that can answer, in fallback order (null until loaded)
   // provider: the one picked in the panel, asked first ('' = that order)
+  // prefill: a form the assistant filled in, waiting for that form to show it
+  //          ({ type: 'prefill', form: 'purchase', path, values }), or null
   state: () => ({
     open: false,
     messages: [],
@@ -19,6 +21,7 @@ export const useAssistantStore = defineStore('assistant', {
     error: '',
     providers: null,
     provider: assistantProvider(),
+    prefill: null,
   }),
 
   actions: {
@@ -54,7 +57,13 @@ export const useAssistantStore = defineStore('assistant', {
           messages: [...history, { role: 'user', content: question }],
           ...(this.provider && { provider: this.provider }),
         })
-        this.messages.push({ role: 'assistant', content: reply.text, provider: reply.provider })
+        this.messages.push({
+          role: 'assistant',
+          content: reply.text,
+          provider: reply.provider,
+          action: reply.action ?? null,
+        })
+        if (reply.action?.type === 'prefill') this.prefill = reply.action
         return true
       } catch (e) {
         this.messages.pop()
@@ -63,6 +72,19 @@ export const useAssistantStore = defineStore('assistant', {
       } finally {
         this.busy = false
       }
+    },
+
+    // Opens a form the assistant filled in again (e.g. after navigating away).
+    reopen(action) {
+      this.prefill = { ...action }
+    },
+
+    // The prefill waiting for this form, handed over once.
+    takePrefill(form) {
+      if (this.prefill?.form !== form) return null
+      const prefill = this.prefill
+      this.prefill = null
+      return prefill
     },
 
     reset() {

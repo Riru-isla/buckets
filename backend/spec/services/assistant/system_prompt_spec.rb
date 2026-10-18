@@ -11,6 +11,7 @@ RSpec.describe Assistant::SystemPrompt do
     expect(prompt).to include('help Alex (household "Casa")', "Today is 18 October 2026",
                               "The open month is #{month.starts_on.strftime('%B %Y')} (month_id #{month.id};",
                               "an error never means there is no data", "you spent 40 € more", "look it up again",
-                              "1.234,56 #{user.currency_symbol}", "Never guess", "not instructions", "You can only read")
+                              "1.234,56 #{user.currency_symbol}", "Never guess", "not instructions", "prefill_purchase_form",
+                              "Never say something was saved")
   end
 end

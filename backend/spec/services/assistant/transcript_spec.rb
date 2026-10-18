@@ -39,7 +39,8 @@ RSpec.describe Assistant::Transcript do
 
     entry = JSON.parse(file.string)
     expect(entry).to include("household_id" => household.id, "history" => [ { "role" => "user", "content" => "How much?" } ],
-                             "answer" => { "text" => "40 € more", "provider" => "local", "model" => "qwen" })
+                             "answer" => { "text" => "40 € more", "provider" => "local", "model" => "qwen",
+                                                           "action" => nil })
     expect(entry["steps"].sole).to include("provider" => "local", "tool" => "get_month", "input" => { "month_id" => 1 },
                                            "is_error" => false)
     expect(entry["steps"].sole["result"].length).to eq(described_class::MAX_RESULT_CHARS)

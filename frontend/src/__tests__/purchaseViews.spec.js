@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import PurchaseProgress from '@/components/PurchaseProgress.vue'
 import PurchasesView from '@/views/PurchasesView.vue'
 import PurchaseFormView from '@/views/PurchaseFormView.vue'
 import PurchaseView from '@/views/PurchaseView.vue'
 import { usePurchasesStore } from '@/stores/purchases'
 import { useSavingsStore } from '@/stores/savings'
+import { useAssistantStore } from '@/stores/assistant'
 import { useBudgetStore } from '@/stores/budget'
 import { samplePurchase, sampleMonth, testingPinia } from './helpers'
 
@@ -285,6 +287,132 @@ describe('PurchaseFormView', () => {
     await basics(wrapper)
     await wrapper.get('form').trigger('submit')
     expect(purchases.create.mock.lastCall[0].category_id).toBe(63)
+  })
+
+  describe('filled in by the assistant', () => {
+    const xbox = {
+      type: 'prefill',
+      form: 'purchase',
+      path: '/purchases/new',
+      values: {
+        name: 'Xbox',
+        total_amount: '1500.00',
+        how: 'parts',
+        upfront_amount: '500.00',
+        upfront_source: 'goal:5',
+        monthly_amount: '100.00',
+        bucket_id: 42,
+        category_id: 63,
+        first_payment: 'this_month',
+        note: 'Birthday',
+      },
+    }
+
+    function setup(prefill) {
+      const pinia = testingPinia({
+        budget: { month: sampleMonth() },
+        catalog: { categories },
+        savings: { balance: '1200.00', free: '400.00', goals: [{ id: 5, name: 'BMW' }] },
+      })
+      const assistant = useAssistantStore(pinia)
+      if (prefill) assistant.takePrefill.mockReturnValueOnce(prefill)
+      const purchases = usePurchasesStore(pinia)
+      purchases.create.mockResolvedValue(samplePurchase({ id: 9 }))
+      const wrapper = mount(PurchaseFormView, { global: { plugins: [pinia], stubs } })
+      return { wrapper, assistant, purchases }
+    }
+
+    it('opens with the values, for the user to check and save', async () => {
+      const { wrapper, assistant, purchases } = setup(xbox)
+      await flushPromises()
+
+      expect(assistant.takePrefill).toHaveBeenCalledWith('purchase')
+      expect(wrapper.get('.prefill-note').text()).toContain('Filled in by the assistant')
+      expect(input(wrapper, 'What is it?').element.value).toBe('Xbox')
+      expect(input(wrapper, 'Total you will pay').element.value).toBe('1500,00')
+      expect(wrapper.get('input[value="parts"]').element.checked).toBe(true)
+      expect(input(wrapper, 'Paid upfront').element.value).toBe('500,00')
+      expect(input(wrapper, 'Upfront paid from').element.value).toBe('goal:5')
+      expect(input(wrapper, 'Monthly payment').element.value).toBe('100,00')
+      expect(purchases.create).not.toHaveBeenCalled()
+
+      await wrapper.get('form').trigger('submit')
+      expect(purchases.create).toHaveBeenCalledWith({
+        name: 'Xbox',
+        category_id: 63,
+        total_amount: '1500.00',
+        note: 'Birthday',
+        monthly_amount: '100.00',
+        bucket_id: 42,
+        first_payment: 'this_month',
+        upfront: { amount: '500.00', source: 'savings', savings_goal_id: 5 },
+      })
+    })
+
+    it('keeps the defaults for choices that do not exist and values left out', async () => {
+      const { wrapper, purchases } = setup({
+        ...xbox,
+        values: {
+          name: 'Xbox',
+          total_amount: '1500.00',
+          how: 'sideways',
+          monthly_amount: '100.00',
+          upfront_source: 'goal:77',
+          bucket_id: 999,
+          category_id: 999,
+        },
+      })
+      await flushPromises()
+      expect(input(wrapper, 'Paid upfront').element.value).toBe('')
+      await wrapper.get('form').trigger('submit')
+
+      expect(purchases.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          category_id: 64,
+          bucket_id: 41,
+          first_payment: 'next_month',
+          note: null,
+          upfront: null,
+        }),
+      )
+    })
+
+    it('fills in an outright purchase and a form left with no name', async () => {
+      const { wrapper } = setup({
+        ...xbox,
+        values: { how: 'outright', total_amount: '800.00', upfront_source: 'savings' },
+      })
+      await flushPromises()
+      expect(wrapper.get('input[value="outright"]').element.checked).toBe(true)
+      expect(input(wrapper, 'What is it?').element.value).toBe('')
+    })
+
+    it('fills in a form that is already open, once it has loaded', async () => {
+      const { wrapper, assistant } = setup()
+      assistant.prefill = { ...xbox }
+      await nextTick()
+      expect(assistant.takePrefill).not.toHaveBeenCalled() // still loading
+
+      await flushPromises()
+      expect(wrapper.find('.prefill-note').exists()).toBe(false)
+
+      assistant.takePrefill.mockReturnValueOnce(xbox)
+      assistant.prefill = { ...xbox, values: { ...xbox.values } }
+      await flushPromises()
+      expect(input(wrapper, 'What is it?').element.value).toBe('Xbox')
+      expect(wrapper.find('.prefill-note').exists()).toBe(true)
+    })
+  })
+
+  it('ignores the assistant when the form could not load', async () => {
+    const pinia = testingPinia()
+    useBudgetStore(pinia).loadCurrentMonth.mockRejectedValue(new Error('Network down'))
+    const assistant = useAssistantStore(pinia)
+    mount(PurchaseFormView, { global: { plugins: [pinia], stubs } })
+    await flushPromises()
+    assistant.prefill = { form: 'purchase', values: {} }
+    await flushPromises()
+    expect(assistant.takePrefill).not.toHaveBeenCalled()
   })
 
   it('shows an error instead of the form when loading fails', async () => {

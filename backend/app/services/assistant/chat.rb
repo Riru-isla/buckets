@@ -9,7 +9,11 @@ module Assistant
   class Chat
     MAX_TOOL_ROUNDS = 5
 
-    Reply = Data.define(:text, :provider, :model)
+    # action: what the app should do with the answer, e.g. open a form prefilled
+    # ({ type: "prefill", form:, path:, values: }), or nil.
+    Reply = Data.define(:text, :provider, :model, :action) do
+      def initialize(text:, provider:, model:, action: nil) = super
+    end
 
     # provider: name of the provider to ask first (nil = the configured order)
     def self.call(household:, user:, history:, provider: nil)
@@ -34,13 +38,14 @@ module Assistant
     private
 
     def answer(provider)
+      @action = nil # a fallback provider starts the question over
       conversation = @history.dup
       rounds = 0
       loop do
         allow_tools = rounds < MAX_TOOL_ROUNDS
         response = provider.chat(system: @system, messages: conversation, tools: @tools.definitions, allow_tools: allow_tools)
         if response.tool_calls.empty? || !allow_tools
-          return Reply.new(text: reply_text(response), provider: provider.name, model: response.model)
+          return Reply.new(text: reply_text(response), provider: provider.name, model: response.model, action: @action)
         end
 
         conversation << { role: :assistant, text: response.text, tool_calls: response.tool_calls, native: response.native }
@@ -52,7 +57,8 @@ module Assistant
     def run_tool(provider, call)
       result = @tools.call(call[:name], call[:input])
       @transcript.tool(provider.name, call, result)
-      result.merge(id: call[:id])
+      @action = result[:action] if result[:action] # the latest prefill wins
+      result.except(:action).merge(id: call[:id])
     end
 
     def reply_text(response)

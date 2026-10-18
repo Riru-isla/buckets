@@ -81,7 +81,7 @@ Auth is JWT-based so web and a future iOS app share it:
 | POST | `/api/v1/purchases/:id/payments` | ✓ | extra payment from savings or elsewhere |
 | GET | `/api/v1/purchases/:id/simulation?extra=` | ✓ | what an extra payment would change |
 | GET | `/api/v1/assistant/providers` | ✓ | `{ providers: [{ name, model }] }`: the AI providers that can be picked: the fallback order first, then other configured ones |
-| POST | `/api/v1/assistant/chat` | ✓ | `messages: [{role: user\|assistant, content}]` (1–20, alternating, ending with the question), optional `provider` asked first (others stay as fallbacks; `422 invalid_provider` if unknown) → `{ reply: { text, provider, model } }`; 20 questions/minute per user; `503 ai_not_configured\|ai_unavailable` |
+| POST | `/api/v1/assistant/chat` | ✓ | `messages: [{role: user\|assistant, content}]` (1–20, alternating, ending with the question), optional `provider` asked first (others stay as fallbacks; `422 invalid_provider` if unknown) → `{ reply: { text, provider, model, action } }` (`action`: null, or `{ type: "prefill", form, path, values }` for the app to open that form filled in; the user always saves); 20 questions/minute per user; `503 ai_not_configured\|ai_unavailable` |
 
 The month payload includes `expected_income`, `real_income`, `total_allocated` and `unallocated` (expected income − allocations), plus `total_spent`, `total_expected_expenses` and `left_to_spend`. Each allocation has `spent`, `expected`, `remaining` and `free` (remaining minus still-expected expenses).
 
@@ -98,7 +98,8 @@ In development, put them in `backend/.env` (git-ignored; see `backend/.env.examp
 
 ### AI assistant
 
-The assistant answers questions about the household's money. It can only call a few read-only tools that query the
+The assistant answers questions about the household's money, and can fill in the app's forms (for now, a new
+purchase): the answer carries the values, the app opens its own form with them, and only the user's click saves. It can only call a few read-only tools that query the
 signed-in household's data (`app/services/assistant/tools.rb`); it has no access to the database, files or code beyond
 that. Providers are tried in order, and the next one is used when one is down, rate limited or has a bad key. Only
 metadata (provider, model, latency, tokens, error) is logged in `llm_calls`, never questions or answers.

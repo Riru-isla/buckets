@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAssistantStore } from '@/stores/assistant'
 import { renderMarkdown } from '@/utils/markdown'
 
@@ -15,7 +16,10 @@ const PROVIDERS = {
   local: 'Local model',
 }
 
+const FORMS = { purchase: 'Purchase form' }
+
 const assistant = useAssistantStore()
+const router = useRouter()
 const question = ref('')
 const input = ref(null)
 const log = ref(null)
@@ -36,6 +40,17 @@ watch(
     await nextTick()
     input.value.focus()
     scrollToEnd()
+  },
+)
+
+// A form the assistant filled in: go to it (the form reads the values). On a
+// phone the panel covers the page, so it closes to show the form.
+watch(
+  () => assistant.prefill,
+  (prefill) => {
+    if (!prefill) return
+    router.push(prefill.path)
+    if (window.matchMedia('(max-width: 599px)').matches) assistant.close()
   },
 )
 
@@ -139,6 +154,12 @@ function onKeydown(event) {
             v-html="renderMarkdown(message.content)"
           ></div>
           <p v-else class="chat-text">{{ message.content }}</p>
+          <p v-if="message.action?.type === 'prefill'" class="chat-action">
+            📝 {{ FORMS[message.action.form] ?? 'Form' }} filled in: check it and save it yourself.
+            <button type="button" class="link" @click="assistant.reopen(message.action)">
+              Open it again
+            </button>
+          </p>
           <p v-if="message.provider" class="chat-meta">
             Answered by {{ providerName(message.provider) }}
           </p>

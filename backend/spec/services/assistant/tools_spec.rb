@@ -18,15 +18,21 @@ RSpec.describe Assistant::Tools do
     JSON.parse(result[:content]).fetch("error")
   end
 
-  it "offers only read tools, each with a closed schema" do
+  it "offers read tools and form prefills, each with a closed schema" do
     expect(tools.definitions.map { it[:name] })
-      .to eq(%w[list_months get_month get_insights list_expenses get_overview get_savings list_purchases])
+      .to eq(%w[list_months get_month get_insights list_expenses get_overview get_savings prefill_purchase_form
+                list_purchases])
     expect(tools.definitions.map { it[:input_schema][:additionalProperties] }).to all(be(false))
   end
 
   describe "guardrails" do
     it "rejects tools that don't exist" do
       expect(error("delete_expense")).to match(/Unknown tool "delete_expense". Available: list_months/)
+    end
+
+    it "requires the required parameters and checks numbers" do
+      expect(error("prefill_purchase_form", { "name" => "Xbox" })).to eq("Missing parameter(s): total_amount.")
+      expect(error("prefill_purchase_form", { "name" => "Xbox", "total_amount" => [ 1 ] })).to eq("total_amount must be a number.")
     end
 
     it "rejects input that isn't an object, unknown keys, wrong types and bad values" do
@@ -183,6 +189,16 @@ RSpec.describe Assistant::Tools do
       ]
     )
     expect(data("get_overview")).to include("savings_balance" => "280.00", "free_savings" => "50.00")
+  end
+
+  it "fills in the purchase form for the app, telling the model what to fix when it can't" do
+    result = tools.call("prefill_purchase_form", { "name" => "Xbox", "total_amount" => 1500 })
+    expect(result[:action]).to include(type: "prefill", path: "/purchases/new")
+    expect(JSON.parse(result[:content])["data"]).to include("prefilled" => include("name" => "Xbox"))
+
+    expect(error("prefill_purchase_form", { "name" => "Xbox", "total_amount" => 1, "category" => "Toys" }))
+      .to start_with("There is no category called \"Toys\". Categories:")
+    expect(tools.call("list_months", {})).not_to have_key(:action)
   end
 
   it "lists purchases" do

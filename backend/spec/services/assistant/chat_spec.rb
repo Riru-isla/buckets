@@ -61,6 +61,31 @@ RSpec.describe Assistant::Chat do
     expect(claude.requests).to be_empty
   end
 
+  it "returns the form to prefill, without sending it to the model" do
+    reply, provider = ask(
+      llm_response(tool_calls: [ tool_call("prefill_purchase_form", { "name" => "Xbox", "total_amount" => 1500 }) ]),
+      llm_response("Done: check the form and click Save.")
+    )
+
+    expect(reply.action).to include(type: "prefill", form: "purchase", values: include(name: "Xbox"))
+    tool_result = provider.requests.last[:messages].last[:results].sole
+    expect(tool_result.keys).to contain_exactly(:id, :content, :is_error)
+    expect(JSON.parse(tool_result[:content]).dig("data", "note")).to include("Nothing is saved")
+  end
+
+  it "forgets a prefill from a provider that failed halfway" do
+    claude = FakeLlmProvider.new(
+      llm_response(tool_calls: [ tool_call("prefill_purchase_form", { "name" => "Xbox", "total_amount" => 1500 }) ]),
+      Llm::ProviderUnavailable.new("down"), name: "claude"
+    )
+    gemini = FakeLlmProvider.new(llm_response("Which purchase?"), name: "gemini")
+    allow(Llm::Config).to receive(:providers_for).with(:chat).and_return([ claude, gemini ])
+
+    reply = described_class.call(household: household, user: user, history: history)
+
+    expect(reply).to have_attributes(provider: "gemini", action: nil)
+  end
+
   it "replies politely to refusals and empty answers" do
     expect(ask(llm_response("", stop: :refusal)).first.text).to eq("I can't help with that request.")
     expect(ask(llm_response("  ")).first.text).to start_with("Sorry, I couldn't put an answer together.")

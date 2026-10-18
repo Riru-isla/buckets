@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useBudgetStore } from '@/stores/budget'
 import { useCatalogStore } from '@/stores/catalog'
 import { usePurchasesStore } from '@/stores/purchases'
 import { useSavingsStore } from '@/stores/savings'
+import { useAssistantStore } from '@/stores/assistant'
 import { useAction } from '@/composables/useAction'
 import { parseAmount } from '@/utils/money'
 import { paymentSource } from '@/utils/savings'
@@ -15,6 +16,8 @@ const budget = useBudgetStore()
 const catalog = useCatalogStore()
 const purchases = usePurchasesStore()
 const savings = useSavingsStore()
+const assistant = useAssistantStore()
+const prefilled = ref(false)
 const { busy, error, run } = useAction()
 
 const loaded = ref(false)
@@ -46,7 +49,55 @@ onMounted(async () => {
   form.category_id =
     (catalog.categories.find((c) => c.name === 'Shopping') ?? catalog.categories[0])?.id ?? null
   form.bucket_id = buckets.value[0]?.bucket_id ?? null
+  applyPrefill()
 })
+
+// The assistant can fill this form in (it never saves: the user does).
+watch(() => assistant.prefill, applyPrefill)
+
+// Takes the values the assistant filled in, keeping only those that match
+// this form's choices (a bucket, category or goal that exists).
+function applyPrefill() {
+  if (!loaded.value || loadFailed.value) return
+  const prefill = assistant.takePrefill('purchase')
+  if (!prefill) return
+  const v = prefill.values
+  const known = (list, id) => list.some((item) => item === id)
+  Object.assign(form, {
+    name: v.name ?? '',
+    total: forInput(v.total_amount),
+    how: ['outright', 'parts', 'existing'].includes(v.how) ? v.how : 'parts',
+    upfront: forInput(v.upfront_amount),
+    monthly: forInput(v.monthly_amount),
+    firstPayment: v.first_payment === 'this_month' ? 'this_month' : 'next_month',
+    note: v.note ?? '',
+  })
+  const goals = savings.goals.map((g) => `goal:${g.id}`)
+  form.upfrontSource = known(['savings', 'other', ...goals], v.upfront_source)
+    ? v.upfront_source
+    : 'savings'
+  if (
+    known(
+      catalog.categories.map((c) => c.id),
+      v.category_id,
+    )
+  )
+    form.category_id = v.category_id
+  if (
+    known(
+      buckets.value.map((a) => a.bucket_id),
+      v.bucket_id,
+    )
+  )
+    form.bucket_id = v.bucket_id
+  error.value = ''
+  prefilled.value = true
+}
+
+// "1500.00" as the form shows amounts: "1500,00".
+function forInput(amount) {
+  return amount ? amount.replace('.', ',') : ''
+}
 
 // Paying outright always comes from savings: free savings or a goal.
 function fromSavings(choice) {
@@ -113,6 +164,9 @@ async function submit() {
       Couldn't load the form: {{ error }}
     </p>
     <form v-else class="card stack" @submit.prevent="submit">
+      <p v-if="prefilled" class="prefill-note" role="status">
+        📝 Filled in by the assistant. Check everything, then click “Add purchase”.
+      </p>
       <label>
         What is it?
         <input v-model="form.name" maxlength="100" placeholder="e.g. iPhone, E-drum kit" />

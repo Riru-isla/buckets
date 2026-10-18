@@ -5,6 +5,9 @@ import { api, ApiError } from '@/api/client'
 import { useAssistantStore } from '@/stores/assistant'
 import AssistantPanel from '@/components/AssistantPanel.vue'
 
+const push = vi.fn()
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal()),
   api: { get: vi.fn(), post: vi.fn() },
@@ -61,7 +64,7 @@ describe('assistant store', () => {
     })
     expect(assistant.messages.slice(-2)).toEqual([
       { role: 'user', content: '¿Y este mes?' },
-      { role: 'assistant', content: 'Hola', provider: 'claude' },
+      { role: 'assistant', content: 'Hola', provider: 'claude', action: null },
     ])
     expect(assistant.busy).toBe(false)
   })
@@ -119,6 +122,39 @@ describe('assistant store', () => {
     expect(assistant.messages).toEqual([])
     expect(assistant.error).toBe('down')
     expect(assistant.busy).toBe(false)
+  })
+
+  it('keeps a form the assistant filled in until that form takes it', async () => {
+    const action = {
+      type: 'prefill',
+      form: 'purchase',
+      path: '/purchases/new',
+      values: { name: 'Xbox' },
+    }
+    api.post.mockResolvedValue({ reply: { text: 'Check the form', provider: 'gemini', action } })
+    const assistant = useAssistantStore()
+
+    await assistant.ask('Add an Xbox')
+
+    expect(assistant.messages.at(-1).action).toEqual(action)
+    expect(assistant.prefill).toEqual(action)
+    expect(assistant.takePrefill('expense')).toBeNull()
+    expect(assistant.takePrefill('purchase')).toEqual(action)
+    expect(assistant.prefill).toBeNull()
+    expect(assistant.takePrefill('purchase')).toBeNull()
+
+    assistant.reopen(action)
+    expect(assistant.prefill).toEqual(action)
+    expect(assistant.prefill).not.toBe(action)
+  })
+
+  it('ignores actions it does not know', async () => {
+    api.post.mockResolvedValue({
+      reply: { text: 'Hi', provider: 'gemini', action: { type: 'dance' } },
+    })
+    const assistant = useAssistantStore()
+    await assistant.ask('Hi')
+    expect(assistant.prefill).toBeNull()
   })
 
   it('starts over, clearing any error', () => {
@@ -249,6 +285,52 @@ describe('AssistantPanel', () => {
     const answer = wrapper.find('.chat-message.assistant .chat-text')
     expect(answer.find('strong').text()).toBe('more')
     expect(answer.findAll('li').map((li) => li.text())).toEqual(['August: 553,26 €'])
+  })
+
+  describe('forms filled in by the assistant', () => {
+    const action = { type: 'prefill', form: 'purchase', path: '/purchases/new', values: {} }
+    let phone = false
+
+    beforeEach(() => {
+      push.mockReset()
+      phone = false
+      window.matchMedia = vi.fn(() => ({ matches: phone }))
+    })
+
+    it('goes to the form, keeping the panel open on wide screens', async () => {
+      api.post.mockResolvedValue({ reply: { text: 'Check it', provider: 'gemini', action } })
+      await mountOpen()
+      await wrapper.find('textarea').setValue('Add an Xbox')
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+
+      expect(push).toHaveBeenCalledWith('/purchases/new')
+      expect(window.matchMedia).toHaveBeenCalledWith('(max-width: 599px)')
+      expect(useAssistantStore().open).toBe(true)
+      expect(wrapper.get('.chat-action').text()).toContain(
+        '📝 Purchase form filled in: check it and save it yourself.',
+      )
+    })
+
+    it('closes the panel on phones, and opens the form again on request', async () => {
+      phone = true
+      const assistant = useAssistantStore()
+      assistant.messages = [
+        { role: 'user', content: 'Add it' },
+        { role: 'assistant', content: 'Done', action: { ...action, form: 'goal' } },
+      ]
+      await mountOpen()
+      expect(wrapper.get('.chat-action').text()).toContain('📝 Form filled in')
+
+      await wrapper.get('.chat-action button').trigger('click')
+      await flushPromises()
+      expect(push).toHaveBeenCalledWith('/purchases/new')
+      expect(assistant.open).toBe(false)
+
+      assistant.prefill = null
+      await flushPromises()
+      expect(push).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('names unknown providers as they come', async () => {
