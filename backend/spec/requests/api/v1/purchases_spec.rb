@@ -80,6 +80,20 @@ RSpec.describe "/api/v1/purchases" do
       expect(household.reload.savings_balance).to eq(200)
     end
 
+    it "can pay the upfront from a savings goal" do
+      household.update!(savings_balance: 500)
+      goal = create(:savings_goal, household: household, name: "Phone", amount: "400.00")
+
+      post "/api/v1/purchases", params: {
+        name: "iPhone", category_id: shopping.id, total_amount: "1300.00", monthly_amount: "200.00", bucket_id: bucket.id,
+        upfront: { amount: "300.00", source: "savings", savings_goal_id: goal.id }
+      }, headers: headers, as: :json
+
+      expect(response).to have_http_status(:created)
+      expect(goal.reload.amount).to eq(100)
+      expect(household.savings_movements.sole).to have_attributes(savings_goal: goal, amount: -300)
+    end
+
     it "explains validation errors and missing savings" do
       post "/api/v1/purchases", params: { name: "", total_amount: "0" }, headers: headers, as: :json
       expect(json.dig("error", "details")).to include("name", "total_amount", "category")
@@ -142,6 +156,21 @@ RSpec.describe "/api/v1/purchases" do
       expect(response).to have_http_status(:created)
       expect(json["purchase"]).to include("paid_amount" => "600.00", "payments_left" => 4)
       expect(household.reload.savings_balance).to eq(100)
+    end
+
+    it "can pay from a savings goal, but not someone else's" do
+      iphone = create_iphone
+      household.update!(savings_balance: 300)
+      goal = create(:savings_goal, household: household, amount: "300.00")
+
+      post "/api/v1/purchases/#{iphone.id}/payments", params: { amount: "300.00", savings_goal_id: goal.id },
+                                                      headers: headers, as: :json
+      expect(response).to have_http_status(:created)
+      expect(goal.reload.amount).to eq(0)
+
+      post "/api/v1/purchases/#{iphone.id}/payments", params: { amount: "1", savings_goal_id: create(:savings_goal).id },
+                                                      headers: headers, as: :json
+      expect(response).to have_http_status(:not_found)
     end
 
     it "accepts other sources, dates and descriptions, and refuses overpaying" do

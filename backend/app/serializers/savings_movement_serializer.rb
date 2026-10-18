@@ -10,7 +10,9 @@ module SavingsMovementSerializer
       month_id: movement.month_id,
       bucket_id: movement.bucket_id,
       bucket_color: movement.bucket&.color,
-      created_by: movement.created_by&.display_name
+      created_by: movement.created_by&.display_name,
+      savings_goal_id: movement.savings_goal_id,
+      savings_goal_name: movement.savings_goal&.name
     }
   end
 end

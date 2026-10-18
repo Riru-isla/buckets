@@ -11,6 +11,7 @@ class Household < ApplicationRecord
   # Before savings movements: purchase payments point at them.
   has_many :purchases, dependent: :destroy
   has_many :savings_movements, dependent: :delete_all
+  has_many :savings_goals, dependent: :delete_all # after the movements that reference them
   has_many :months, dependent: :destroy
   has_many :buckets, dependent: :destroy
   has_many :income_sources, dependent: :destroy
@@ -29,6 +30,16 @@ class Household < ApplicationRecord
 
   def owner
     users.find_by(role: :owner)
+  end
+
+  # The active goal with this id (nil for a blank id; not found for others').
+  def savings_goal_for(id)
+    savings_goals.active.find(id) if id.present?
+  end
+
+  # Savings not set aside for any goal.
+  def free_savings
+    savings_balance - savings_goals.active.sum(:amount)
   end
 
   def current_month

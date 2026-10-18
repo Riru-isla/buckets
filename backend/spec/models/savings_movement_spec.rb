@@ -66,6 +66,55 @@ RSpec.describe SavingsMovement do
     end
   end
 
+  describe "with goals" do
+    let(:household) { create(:household, savings_balance: 1000) }
+    let!(:bmw) { create(:savings_goal, household: household, name: "BMW", amount: "700.00") }
+
+    def take(amount, **links)
+      described_class.record!(household: household, amount: -amount, kind: :withdrawal, description: "Out", **links)
+    end
+
+    it "pays from a goal when one is chosen" do
+      movement = take(500, savings_goal: bmw)
+
+      expect(movement.savings_goal).to eq(bmw)
+      expect(bmw.reload.amount).to eq(200)
+      expect(household.reload).to have_attributes(savings_balance: 500, free_savings: 300)
+    end
+
+    it "adds to a goal" do
+      described_class.record!(household: household, amount: 100, kind: :deposit, description: "In", savings_goal: bmw)
+      expect(bmw.reload.amount).to eq(800)
+      expect(household.reload.free_savings).to eq(300)
+    end
+
+    it "never takes more than the goal has" do
+      expect { take(701, savings_goal: bmw) }
+        .to raise_error(described_class::InsufficientFunds, "BMW has 700.00, not enough for 701.00")
+      expect(household.reload.savings_balance).to eq(1000)
+    end
+
+    it "takes money without a goal from free savings only" do
+      take(300)
+      expect(household.reload.free_savings).to eq(0)
+
+      expect { take(1) }.to raise_error(
+        described_class::InsufficientFunds,
+        "Your free savings are 0.00 (700.00 is set aside for goals), not enough for 1.00. " \
+        "Pay from a goal or release some of its money first"
+      )
+      expect(bmw.reload.amount).to eq(700)
+    end
+
+    it "only accepts the household's active goals" do
+      other = create(:savings_goal)
+      archived = create(:savings_goal, household: household).tap(&:archive!)
+
+      expect { take(1, savings_goal: other) }.to raise_error(ActiveRecord::RecordInvalid, /active goal of this household/)
+      expect { take(1, savings_goal: archived) }.to raise_error(ActiveRecord::RecordInvalid, /active goal/)
+    end
+  end
+
   it "is append-only" do
     movement = record("10")
     expect { movement.update!(description: "Changed") }.to raise_error(ActiveRecord::ReadOnlyRecord)

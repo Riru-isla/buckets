@@ -6,6 +6,7 @@ import { bucketClass } from '@/utils/colors'
 import { shortDate } from '@/utils/dates'
 import { parseAmount } from '@/utils/money'
 import MoneyText from '@/components/MoneyText.vue'
+import SavingsGoals from '@/components/SavingsGoals.vue'
 
 const savings = useSavingsStore()
 const loading = useAction()
@@ -14,8 +15,14 @@ const moving = useAction()
 const direction = ref('deposit') // 'deposit' | 'withdrawal'
 const amount = ref('')
 const description = ref('')
+const goalId = ref('') // '' = free savings
 
 onMounted(() => loading.run(() => savings.load()))
+
+// "3 Nov · BMW": the date, and the goal the money came from or went to.
+function movementMeta(movement) {
+  return [shortDate(movement.occurred_on), movement.savings_goal_name].filter(Boolean).join(' · ')
+}
 
 async function submit() {
   const value = parseAmount(amount.value)
@@ -24,7 +31,7 @@ async function submit() {
     return
   }
   const action = direction.value === 'deposit' ? savings.deposit : savings.withdraw
-  if (await moving.run(() => action(value, description.value.trim()))) {
+  if (await moving.run(() => action(value, description.value.trim(), goalId.value || null))) {
     amount.value = ''
     description.value = ''
   }
@@ -36,6 +43,10 @@ async function submit() {
     <header class="page-header">
       <p class="eyebrow">Savings fund</p>
       <h1 v-if="savings.balance !== null"><MoneyText :amount="savings.balance" /></h1>
+      <p v-if="savings.goals.length" class="fund-split">
+        <span><MoneyText :amount="savings.free" /> free</span>
+        <span><MoneyText :amount="savings.setAside" /> set aside for goals</span>
+      </p>
       <p class="muted">
         What you've put aside over the months. Leftovers go here when you close a month.
       </p>
@@ -44,6 +55,8 @@ async function submit() {
     <p v-if="loading.error.value" class="form-error" role="alert">
       Couldn't load your savings: {{ loading.error.value }}
     </p>
+
+    <SavingsGoals />
 
     <form class="card stack" aria-labelledby="move-title" @submit.prevent="submit">
       <h2 id="move-title">Add or take out money</h2>
@@ -72,6 +85,14 @@ async function submit() {
           :placeholder="direction === 'deposit' ? 'e.g. Birthday money' : 'e.g. Concert tickets'"
           maxlength="100"
         />
+        <select v-if="savings.goals.length" v-model="goalId" aria-label="Which savings">
+          <option value="">
+            {{ direction === 'deposit' ? 'To free savings' : 'From free savings' }}
+          </option>
+          <option v-for="goal in savings.goals" :key="goal.id" :value="goal.id">
+            {{ direction === 'deposit' ? 'To' : 'From' }} {{ goal.name }}
+          </option>
+        </select>
         <button type="submit" :disabled="moving.busy.value">
           {{ direction === 'deposit' ? 'Add to savings' : 'Take out of savings' }}
         </button>
@@ -94,7 +115,7 @@ async function submit() {
           <span class="expense-main">
             <span class="expense-description">{{ movement.description }}</span>
             <span class="expense-meta">
-              {{ shortDate(movement.occurred_on) }} · balance
+              {{ movementMeta(movement) }} · balance
               <MoneyText :amount="movement.balance_after" />
             </span>
           </span>

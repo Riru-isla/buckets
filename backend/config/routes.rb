@@ -45,6 +45,7 @@ Rails.application.routes.draw do
       end
       resource :savings, only: :show, controller: :savings do
         post :movements, action: :create_movement
+        resources :goals, only: %i[create update destroy], controller: :savings_goals
       end
     end
   end

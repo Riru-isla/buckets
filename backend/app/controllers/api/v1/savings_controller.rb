@@ -1,20 +1,20 @@
 module Api
   module V1
-    # The household's savings fund: a stored balance plus the history that explains it.
+    # The household's savings fund: a stored balance, the goals part of it is set
+    # aside for, and the history that explains it.
     class SavingsController < ApplicationController
-      HISTORY_LIMIT = 200
-
       rescue_from(SavingsMovement::InsufficientFunds) do |e|
         render_error(:unprocessable_content, "insufficient_funds", e.message)
       end
 
-      # GET /api/v1/savings -> { balance, movements (newest first) }
+      # GET /api/v1/savings -> { balance, set_aside, free, goals, movements (newest first) }
       def show
         render_fund
       end
 
-      # POST /api/v1/savings/movements { kind: deposit|withdrawal, amount, description, occurred_on }
-      # amount is always positive; the kind decides the direction.
+      # POST /api/v1/savings/movements { kind: deposit|withdrawal, amount, description, occurred_on, savings_goal_id }
+      # amount is always positive; the kind decides the direction. With a goal, the
+      # money goes into it or comes out of it; without one, it's free savings.
       def create_movement
         kind = params.require(:kind)
         unless %w[deposit withdrawal].include?(kind)
@@ -27,7 +27,8 @@ module Api
         SavingsMovement.record!(
           household: current_household, kind: kind, amount: kind == "withdrawal" ? -amount : amount,
           description: params[:description].presence || kind.humanize,
-          occurred_on: params[:occurred_on].presence || Date.current, created_by: current_user
+          occurred_on: params[:occurred_on].presence || Date.current, created_by: current_user,
+          savings_goal: current_household.savings_goal_for(params[:savings_goal_id])
         )
         render_fund(status: :created)
       end
@@ -42,11 +43,7 @@ module Api
       end
 
       def render_fund(status: :ok)
-        movements = current_household.savings_movements.includes(:bucket, :created_by).newest_first.limit(HISTORY_LIMIT)
-        render json: {
-          balance: Money.format(current_household.reload.savings_balance),
-          movements: movements.map { |m| SavingsMovementSerializer.call(m) }
-        }, status: status
+        render json: SavingsFundSerializer.call(current_household), status: status
       end
     end
   end

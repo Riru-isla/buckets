@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_18_162358) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_18_211111) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -225,6 +225,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_18_162358) do
     t.index ["user_id"], name: "index_refresh_tokens_on_user_id"
   end
 
+  create_table "savings_goals", force: :cascade do |t|
+    t.bigint "household_id", null: false
+    t.string "name", null: false
+    t.decimal "amount", precision: 12, scale: 2, default: "0.0", null: false
+    t.decimal "target_amount", precision: 12, scale: 2
+    t.integer "position", default: 0, null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["household_id"], name: "index_savings_goals_on_household_id"
+    t.check_constraint "amount >= 0::numeric", name: "savings_goals_amount_non_negative"
+    t.check_constraint "target_amount IS NULL OR target_amount > 0::numeric", name: "savings_goals_target_positive"
+  end
+
   create_table "savings_movements", force: :cascade do |t|
     t.bigint "household_id", null: false
     t.integer "kind", null: false
@@ -237,11 +251,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_18_162358) do
     t.bigint "created_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "savings_goal_id"
     t.index ["bucket_id"], name: "index_savings_movements_on_bucket_id"
     t.index ["created_by_id"], name: "index_savings_movements_on_created_by_id"
     t.index ["household_id", "occurred_on", "id"], name: "index_savings_movements_on_household_id_and_occurred_on_and_id"
     t.index ["household_id"], name: "index_savings_movements_on_household_id"
     t.index ["month_id"], name: "index_savings_movements_on_month_id"
+    t.index ["savings_goal_id"], name: "index_savings_movements_on_savings_goal_id"
     t.check_constraint "amount <> 0::numeric", name: "savings_movements_amount_not_zero"
   end
 
@@ -296,9 +312,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_18_162358) do
   add_foreign_key "recurring_expenses", "households"
   add_foreign_key "recurring_expenses", "purchases"
   add_foreign_key "refresh_tokens", "users"
+  add_foreign_key "savings_goals", "households"
   add_foreign_key "savings_movements", "buckets"
   add_foreign_key "savings_movements", "households"
   add_foreign_key "savings_movements", "months"
+  add_foreign_key "savings_movements", "savings_goals"
   add_foreign_key "savings_movements", "users", column: "created_by_id"
   add_foreign_key "tags", "households"
   add_foreign_key "users", "households"

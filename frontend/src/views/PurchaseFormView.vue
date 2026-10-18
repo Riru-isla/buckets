@@ -7,6 +7,7 @@ import { usePurchasesStore } from '@/stores/purchases'
 import { useSavingsStore } from '@/stores/savings'
 import { useAction } from '@/composables/useAction'
 import { parseAmount } from '@/utils/money'
+import { paymentSource } from '@/utils/savings'
 import MoneyText from '@/components/MoneyText.vue'
 
 const router = useRouter()
@@ -25,7 +26,7 @@ const form = reactive({
   // outright: all at once from savings · parts: upfront + monthly · existing: already being paid
   how: 'parts',
   upfront: '',
-  upfrontSource: 'savings',
+  upfrontSource: 'savings', // 'savings' (free), 'goal:<id>' or 'other'
   monthly: '',
   bucket_id: null,
   firstPayment: 'next_month',
@@ -47,6 +48,11 @@ onMounted(async () => {
   form.bucket_id = buckets.value[0]?.bucket_id ?? null
 })
 
+// Paying outright always comes from savings: free savings or a goal.
+function fromSavings(choice) {
+  return choice === 'other' ? 'savings' : choice
+}
+
 function fail(message) {
   error.value = message
   return null
@@ -64,7 +70,11 @@ function payload() {
     total_amount: total,
     note: form.note.trim() || null,
   }
-  if (form.how === 'outright') return { ...data, upfront: { amount: total, source: 'savings' } }
+  if (form.how === 'outright')
+    return {
+      ...data,
+      upfront: { amount: total, ...paymentSource(fromSavings(form.upfrontSource)) },
+    }
 
   const monthly = parseAmount(form.monthly)
   if (monthly === null || Number(monthly) === 0) return fail('Enter the monthly payment, e.g. 200')
@@ -79,7 +89,7 @@ function payload() {
     first_payment: form.firstPayment,
     upfront: upfront && {
       amount: upfront,
-      source: form.how === 'existing' ? 'before_tracking' : form.upfrontSource,
+      ...paymentSource(form.how === 'existing' ? 'before_tracking' : form.upfrontSource),
     },
   }
 }
@@ -142,9 +152,21 @@ async function submit() {
         </label>
       </fieldset>
 
-      <p v-if="form.how === 'outright'" class="muted">
-        Taken from your savings fund (<MoneyText :amount="savings.balance ?? '0.00'" /> right now).
-      </p>
+      <template v-if="form.how === 'outright'">
+        <label v-if="savings.goals.length">
+          Paid from
+          <select v-model="form.upfrontSource">
+            <option value="savings">My free savings</option>
+            <option v-for="goal in savings.goals" :key="goal.id" :value="`goal:${goal.id}`">
+              Goal: {{ goal.name }}
+            </option>
+          </select>
+        </label>
+        <p class="muted">
+          Taken from your savings fund (<MoneyText :amount="savings.free ?? '0.00'" /> free right
+          now).
+        </p>
+      </template>
 
       <template v-if="paysMonthly">
         <label>
@@ -160,7 +182,12 @@ async function submit() {
         <label v-if="form.how === 'parts'">
           Upfront paid from
           <select v-model="form.upfrontSource">
-            <option value="savings">My savings fund</option>
+            <option value="savings">
+              {{ savings.goals.length ? 'My free savings' : 'My savings fund' }}
+            </option>
+            <option v-for="goal in savings.goals" :key="goal.id" :value="`goal:${goal.id}`">
+              Goal: {{ goal.name }}
+            </option>
             <option value="other">Somewhere else</option>
           </select>
         </label>

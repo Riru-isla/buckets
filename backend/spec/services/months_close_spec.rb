@@ -101,6 +101,15 @@ RSpec.describe Months::Close do
         .to eq([ [ 500, 500 ], [ 300, 800 ], [ -50, 750 ] ])
     end
 
+    it "covers overspending from free savings only, never from goals" do
+      household.update!(savings_balance: 100)
+      create(:savings_goal, household: household, name: "BMW", amount: "90.00")
+
+      expect { close(leftovers: [ { bucket_id: fixed.id, action: "to_savings" } ]) }
+        .to raise_error(described_class::InvalidInstructions, /free savings are 10.00 \(90.00 is set aside for goals\)/)
+      expect(household.reload.savings_balance).to eq(100)
+    end
+
     it "refuses to close when savings can't cover the overspending" do
       household.update!(savings_balance: 20)
       expect { close(leftovers: [ { bucket_id: fixed.id, action: "to_savings" } ]) }

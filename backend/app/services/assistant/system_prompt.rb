@@ -22,7 +22,9 @@ module Assistant
         - Repeating expenses come back every month as expected until they are paid.
         - One month is open at a time. When a month is closed, each bucket's leftover can go to the savings fund, be \
         carried over to next month, or be left; overspending can be covered from savings.
-        - The savings fund is a running balance with a history of every movement.
+        - The savings fund is a running balance with a history of every movement. Part of it can be set aside in \
+        goals (e.g. "BMW", optionally with a target); the rest is free savings. Money is only taken from a goal \
+        when the user chooses it.
         - Purchases are big things paid outright or in parts (an upfront payment plus monthly payments from a bucket). \
         Interest is not tracked: the total is what leaves the account.
 

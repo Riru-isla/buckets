@@ -5,6 +5,7 @@ import PurchasesView from '@/views/PurchasesView.vue'
 import PurchaseFormView from '@/views/PurchaseFormView.vue'
 import PurchaseView from '@/views/PurchaseView.vue'
 import { usePurchasesStore } from '@/stores/purchases'
+import { useSavingsStore } from '@/stores/savings'
 import { useBudgetStore } from '@/stores/budget'
 import { samplePurchase, sampleMonth, testingPinia } from './helpers'
 
@@ -97,7 +98,11 @@ describe('PurchaseFormView', () => {
   ]
 
   async function mountForm({ catalog = { categories }, month = sampleMonth() } = {}) {
-    const pinia = testingPinia({ budget: { month }, catalog, savings: { balance: '1200.00' } })
+    const pinia = testingPinia({
+      budget: { month },
+      catalog,
+      savings: { balance: '1200.00', free: '1200.00' },
+    })
     const purchases = usePurchasesStore(pinia)
     purchases.create.mockResolvedValue(samplePurchase({ id: 9 }))
     const wrapper = mount(PurchaseFormView, { global: { plugins: [pinia], stubs } })
@@ -134,7 +139,7 @@ describe('PurchaseFormView', () => {
   it('buys outright from savings', async () => {
     const { wrapper, purchases } = await mountForm()
     await wrapper.get('input[value="outright"]').setValue(true)
-    expect(wrapper.text()).toContain('Taken from your savings fund (1.200,00 € right now).')
+    expect(wrapper.text()).toContain('Taken from your savings fund (1.200,00 € free right now).')
     expect(field(wrapper, 'Monthly payment')).toBeUndefined()
     await basics(wrapper, { name: 'E-drum kit', total: '800' })
     await input(wrapper, 'Note').setValue(' for the flat ')
@@ -149,6 +154,49 @@ describe('PurchaseFormView', () => {
       upfront: { amount: '800.00', source: 'savings' },
     })
     expect(push).toHaveBeenCalledWith('/purchases/9')
+  })
+
+  it('pays from a savings goal, outright or upfront', async () => {
+    const pinia = testingPinia({
+      budget: { month: sampleMonth() },
+      catalog: { categories },
+      savings: { balance: '1200.00', free: '400.00', goals: [{ id: 5, name: 'E-drums' }] },
+    })
+    const purchases = usePurchasesStore(pinia)
+    purchases.create.mockResolvedValue({ id: 9 })
+    const wrapper = mount(PurchaseFormView, { global: { plugins: [pinia], stubs } })
+    await flushPromises()
+
+    expect(
+      input(wrapper, 'Upfront paid from')
+        .findAll('option')
+        .map((o) => o.text()),
+    ).toEqual(['My free savings', 'Goal: E-drums', 'Somewhere else'])
+    await input(wrapper, 'Upfront paid from').setValue('other')
+    await wrapper.get('input[value="outright"]').setValue(true)
+    await basics(wrapper, { name: 'E-drum kit', total: '800' })
+    await wrapper.get('form').trigger('submit')
+    expect(purchases.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ upfront: { amount: '800.00', source: 'savings' } }),
+    )
+
+    await input(wrapper, 'Paid from').setValue('goal:5')
+    await wrapper.get('form').trigger('submit')
+    expect(purchases.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        upfront: { amount: '800.00', source: 'savings', savings_goal_id: 5 },
+      }),
+    )
+
+    await wrapper.get('input[value="parts"]').setValue(true)
+    await input(wrapper, 'Paid upfront').setValue('300')
+    await input(wrapper, 'Monthly payment').setValue('100')
+    await wrapper.get('form').trigger('submit')
+    expect(purchases.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        upfront: { amount: '300.00', source: 'savings', savings_goal_id: 5 },
+      }),
+    )
   })
 
   it('finances with an upfront from savings and a monthly payment', async () => {
@@ -254,7 +302,7 @@ describe('PurchaseFormView', () => {
     expect(wrapper.text()).toContain('Loading…')
     await flushPromises()
     await wrapper.get('input[value="outright"]').setValue(true)
-    expect(wrapper.text()).toContain('(0,00 € right now)')
+    expect(wrapper.text()).toContain('(0,00 € free right now)')
   })
 })
 
@@ -408,6 +456,45 @@ describe('PurchaseView', () => {
     await wrapper.get('.confirm-prompt button').trigger('click')
     await flushPromises()
     expect(push).not.toHaveBeenCalled()
+  })
+
+  it('can pay extra from a savings goal', async () => {
+    const pinia = testingPinia({
+      purchases: { current: samplePurchase() },
+      savings: { goals: [{ id: 5, name: 'Phone' }] },
+    })
+    const purchases = usePurchasesStore(pinia)
+    const wrapper = mount(PurchaseView, { global: { plugins: [pinia], stubs } })
+    await flushPromises()
+
+    expect(useSavingsStore(pinia).load).toHaveBeenCalled()
+    const from = wrapper.get('[aria-label="Paid from"]')
+    expect(from.findAll('option').map((o) => o.text())).toEqual([
+      'From my free savings',
+      'From goal: Phone',
+      'From somewhere else',
+    ])
+    await wrapper.get('[aria-label="Extra amount"]').setValue('300')
+    await from.setValue('goal:5')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(purchases.pay).toHaveBeenCalledWith(1, {
+      amount: '300.00',
+      source: 'savings',
+      savings_goal_id: 5,
+      description: 'Extra payment',
+    })
+  })
+
+  it('works when the savings goals fail to load', async () => {
+    const pinia = testingPinia({ purchases: { current: samplePurchase() } })
+    useSavingsStore(pinia).load.mockRejectedValue(new Error('offline'))
+    const wrapper = mount(PurchaseView, { global: { plugins: [pinia], stubs } })
+    await flushPromises()
+
+    expect(wrapper.get('[aria-label="Paid from"]').findAll('option')).toHaveLength(2)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
   it('shows loading, then load errors', async () => {

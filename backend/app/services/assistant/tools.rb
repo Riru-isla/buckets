@@ -69,8 +69,10 @@ module Assistant
       },
       {
         name: "get_savings",
-        description: "The savings fund: balance and its latest movements (leftovers added at month close, " \
-                     "overspending covered, deposits, withdrawals, purchase payments).",
+        description: "The savings fund: balance, how much is free and how much is set aside in goals (things the " \
+                     "user is saving for, with an optional target), and the latest movements (leftovers added at " \
+                     "month close, overspending covered, deposits, withdrawals, purchase payments; with the goal " \
+                     "they came from or went to, if any).",
         input_schema: { type: "object", properties: {}, required: [], additionalProperties: false }
       },
       {
@@ -188,16 +190,19 @@ module Assistant
         repeating_expenses: @household.recurring_expenses.active.includes(:bucket).order(:description).map do |recurring|
           { description: recurring.description, amount: Money.format(recurring.amount), bucket: recurring.bucket.name }
         end,
-        savings_balance: Money.format(@household.savings_balance)
+        savings_balance: Money.format(@household.savings_balance),
+        free_savings: Money.format(@household.free_savings)
       }
     end
 
     def get_savings
+      fund = SavingsFundSerializer.call(@household)
       {
-        balance: Money.format(@household.savings_balance),
-        movements: @household.savings_movements.newest_first.limit(50).map do |movement|
-          { date: movement.occurred_on.iso8601, description: movement.description,
-            amount: Money.format(movement.amount), balance_after: Money.format(movement.balance_after) }
+        **fund.slice(:balance, :set_aside, :free),
+        goals: fund[:goals].map { it.slice(:name, :amount, :target_amount, :remaining).compact },
+        movements: fund[:movements].first(50).map do
+          { date: it[:occurred_on], description: it[:description], amount: it[:amount], balance_after: it[:balance_after],
+            goal: it[:savings_goal_name] }.compact
         end
       }
     end

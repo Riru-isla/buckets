@@ -2,7 +2,7 @@ module Purchases
   # Creates a purchase with its optional upfront payment and monthly payment.
   #
   #   attributes:    name, category_id, total_amount, started_on, note, monthly_amount, bucket_id
-  #   upfront:       { amount:, source: "savings" | "before_tracking" | "other" }
+  #   upfront:       { amount:, source: "savings" | "before_tracking" | "other", savings_goal: (optional, from savings) }
   #   first_payment: "next_month" (default) or "this_month" (expected in the open month too)
   #
   # Outright from savings = upfront for the whole total, no monthly payment.
@@ -14,7 +14,8 @@ module Purchases
         if upfront.present? && upfront[:amount].present?
           PurchasePayment.record!(
             purchase: purchase, amount: upfront[:amount], source: upfront[:source].presence || "savings",
-            description: "Upfront payment", paid_on: purchase.started_on, created_by: user
+            description: "Upfront payment", paid_on: purchase.started_on, created_by: user,
+            savings_goal: upfront[:savings_goal]
           )
         end
         purchase.update_plan!

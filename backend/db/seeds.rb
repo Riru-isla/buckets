@@ -171,12 +171,20 @@ if fresh
   end
 end
 
+# Goals: part of the fund set aside for something; the rest stays free.
+if household.savings_goals.none?
+  household.savings_goals.new(name: "BMW 1300 GSA", amount: "2000.00", target_amount: "6000.00").save_setting_aside!
+  household.savings_goals.new(name: "New phone", amount: "400.00").save_setting_aside!
+end
+
 month = household.current_month
 puts "Demo data ready for #{month.starts_on.strftime('%B %Y')}: log in as demo.owner@example.test / #{PASSWORD}"
 puts "  #{household.months.closed.count} closed months of history, savings fund #{Money.format(household.reload.savings_balance)}"
 MonthSerializer.call(month)[:allocations].each do |a|
   puts format("  %-15s %8s planned, %8s spent, %8s still expected", a[:bucket_name], a[:amount], a[:spent], a[:expected])
 end
+puts "  Savings: #{Money.format(household.free_savings)} free, goals: " +
+     household.savings_goals.active.ordered.map { "#{it.name} #{Money.format(it.amount)}" }.join(", ")
 household.purchases.order(:started_on).each do |purchase|
   puts format("  Purchase %-14s %8s of %8s paid%s", purchase.name, Money.format(purchase.paid_total),
               Money.format(purchase.total_amount), purchase.completed? ? " (paid off)" : "")

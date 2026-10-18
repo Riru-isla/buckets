@@ -19,8 +19,9 @@ class PurchasePayment < ApplicationRecord
   validates :description, presence: true, length: { maximum: 100 }
 
   # Records the payment, adds it to the purchase and, when it comes from
-  # savings, takes it out of the savings fund. All or nothing.
-  def self.record!(purchase:, amount:, source:, paid_on: Date.current, description: nil, created_by: nil)
+  # savings, takes it out of the savings fund (from savings_goal when given,
+  # otherwise from free savings). All or nothing.
+  def self.record!(purchase:, amount:, source:, paid_on: Date.current, description: nil, created_by: nil, savings_goal: nil)
     payment = purchase.purchase_payments.new(
       amount: amount, source: source, paid_on: paid_on,
       description: description.presence || DEFAULT_DESCRIPTIONS[source.to_s] || "Payment"
@@ -36,7 +37,8 @@ class PurchasePayment < ApplicationRecord
       if payment.savings?
         payment.savings_movement = SavingsMovement.record!(
           household: purchase.household, kind: :purchase_payment, amount: -payment.amount,
-          description: "#{purchase.name}: #{payment.description}", occurred_on: payment.paid_on, created_by: created_by
+          description: "#{purchase.name}: #{payment.description}", occurred_on: payment.paid_on, created_by: created_by,
+          savings_goal: savings_goal
         )
       end
       payment.save!

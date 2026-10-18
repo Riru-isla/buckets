@@ -166,12 +166,23 @@ RSpec.describe Assistant::Tools do
 
   it "shows the savings fund and its movements" do
     SavingsMovement.record!(household: household, amount: "300.00", kind: :deposit, description: "Birthday money")
+    bmw = create(:savings_goal, household: household, name: "BMW", amount: "200.00", target_amount: "6000.00")
+    create(:savings_goal, household: household, name: "E-drums", amount: "50.00")
+    SavingsMovement.record!(household: household, amount: "-20.00", kind: :withdrawal, description: "Helmet",
+                            savings_goal: bmw)
 
     expect(data("get_savings")).to eq(
-      "balance" => "300.00",
-      "movements" => [ { "date" => Date.current.iso8601, "description" => "Birthday money", "amount" => "300.00",
-                         "balance_after" => "300.00" } ]
+      "balance" => "280.00", "set_aside" => "230.00", "free" => "50.00",
+      "goals" => [ { "name" => "BMW", "amount" => "180.00", "target_amount" => "6000.00", "remaining" => "5820.00" },
+                   { "name" => "E-drums", "amount" => "50.00" } ],
+      "movements" => [
+        { "date" => Date.current.iso8601, "description" => "Helmet", "amount" => "-20.00", "balance_after" => "280.00",
+          "goal" => "BMW" },
+        { "date" => Date.current.iso8601, "description" => "Birthday money", "amount" => "300.00",
+          "balance_after" => "300.00" }
+      ]
     )
+    expect(data("get_overview")).to include("savings_balance" => "280.00", "free_savings" => "50.00")
   end
 
   it "lists purchases" do

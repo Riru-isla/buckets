@@ -2,10 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { usePurchasesStore } from '@/stores/purchases'
+import { useSavingsStore } from '@/stores/savings'
 import { useAction } from '@/composables/useAction'
 import { bucketClass } from '@/utils/colors'
 import { monthLabel, shortDate } from '@/utils/dates'
 import { parseAmount } from '@/utils/money'
+import { paymentSource } from '@/utils/savings'
 import ConfirmButton from '@/components/ConfirmButton.vue'
 import EditableAmount from '@/components/EditableAmount.vue'
 import MoneyText from '@/components/MoneyText.vue'
@@ -20,16 +22,29 @@ const SOURCES = {
 const route = useRoute()
 const router = useRouter()
 const purchases = usePurchasesStore()
+const savings = useSavingsStore()
 const loading = useAction()
 const action = useAction()
 const extra = useAction()
 
 const purchase = computed(() => purchases.current)
 const extraAmount = ref('')
-const extraSource = ref('savings')
+const extraSource = ref('savings') // 'savings' (free), 'goal:<id>' or 'other'
 const simulation = ref(null)
 
-onMounted(() => loading.run(() => purchases.fetch(Number(route.params.id))))
+onMounted(() => {
+  loadGoals()
+  return loading.run(() => purchases.fetch(Number(route.params.id)))
+})
+
+// Goals are only extra choices for paying from savings: the page works without them.
+async function loadGoals() {
+  try {
+    await savings.load()
+  } catch {
+    // Paying from free savings or elsewhere still works.
+  }
+}
 
 function isoMonth(iso) {
   const [year, month] = iso.split('-').map(Number)
@@ -63,7 +78,7 @@ async function payExtra() {
   const paid = await extra.run(() =>
     purchases.pay(purchase.value.id, {
       amount,
-      source: extraSource.value,
+      ...paymentSource(extraSource.value),
       description: 'Extra payment',
     }),
   )
@@ -124,7 +139,12 @@ async function remove() {
             @input="simulation = null"
           />
           <select v-model="extraSource" aria-label="Paid from">
-            <option value="savings">From my savings fund</option>
+            <option value="savings">
+              {{ savings.goals.length ? 'From my free savings' : 'From my savings fund' }}
+            </option>
+            <option v-for="goal in savings.goals" :key="goal.id" :value="`goal:${goal.id}`">
+              From goal: {{ goal.name }}
+            </option>
             <option value="other">From somewhere else</option>
           </select>
         </div>

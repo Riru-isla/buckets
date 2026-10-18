@@ -25,10 +25,11 @@ module Api
 
       # POST /api/v1/purchases
       #   { name, category_id, total_amount, started_on, note, monthly_amount, bucket_id,
-      #     upfront: { amount, source: savings|before_tracking|other },
+      #     upfront: { amount, source: savings|before_tracking|other, savings_goal_id (from savings) },
       #     first_payment: this_month|next_month }
       def create
         upfront = params[:upfront]&.permit(:amount, :source)&.to_h&.symbolize_keys
+        upfront&.merge!(savings_goal: current_household.savings_goal_for(params.dig(:upfront, :savings_goal_id)))
         purchase = ::Purchases::Create.call(
           household: current_household, user: current_user, attributes: params.permit(*PLAN),
           upfront: upfront, first_payment: params[:first_payment]
@@ -59,13 +60,14 @@ module Api
         head :no_content
       end
 
-      # POST /api/v1/purchases/:id/payments { amount, source: savings|other, paid_on, description }
+      # POST /api/v1/purchases/:id/payments { amount, source: savings|other, paid_on, description, savings_goal_id }
       # An extra payment outside the buckets, e.g. from savings.
       def pay
         purchase = find_purchase
         PurchasePayment.record!(purchase: purchase, amount: params.require(:amount),
                                 source: params[:source].presence || "savings", paid_on: params[:paid_on].presence || Date.current,
-                                description: params[:description], created_by: current_user)
+                                description: params[:description], created_by: current_user,
+                                savings_goal: current_household.savings_goal_for(params[:savings_goal_id]))
         render_purchase(purchase.reload, status: :created)
       end
 

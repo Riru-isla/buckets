@@ -1563,3 +1563,45 @@ input[type='checkbox'] {
 .markdown code {
   font-size: 0.9em;
 }
+
+/* Savings: free vs set aside, and goals */
+.fund-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+.goal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.goal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.goal-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+.goal-progress {
+  margin: 0;
+}
+.goal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.goal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

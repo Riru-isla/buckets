@@ -29,7 +29,7 @@ RSpec.describe "/api/v1/savings" do
 
     it "starts empty" do
       get "/api/v1/savings", headers: headers
-      expect(json).to eq("balance" => "0.00", "movements" => [])
+      expect(json).to eq("balance" => "0.00", "set_aside" => "0.00", "free" => "0.00", "goals" => [], "movements" => [])
     end
   end
 
@@ -52,6 +52,15 @@ RSpec.describe "/api/v1/savings" do
       expect(json["balance"]).to eq("380.00")
       expect(json["movements"].sole).to include("amount" => "-120.00", "description" => "Withdrawal",
                                                 "occurred_on" => "2026-11-02")
+    end
+
+    it "takes money out of a goal or adds to one, showing the goal in the history" do
+      goal = create(:savings_goal, household: household, name: "BMW", amount: "0.00")
+      move(kind: "deposit", amount: "500", savings_goal_id: goal.id)
+      move(kind: "withdrawal", amount: "120", savings_goal_id: goal.id, description: "Helmet")
+
+      expect(json).to include("balance" => "380.00", "set_aside" => "380.00", "free" => "0.00")
+      expect(json["movements"].first).to include("savings_goal_id" => goal.id, "savings_goal_name" => "BMW")
     end
 
     it "refuses to take out more than there is" do

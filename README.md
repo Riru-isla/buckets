@@ -70,8 +70,10 @@ Auth is JWT-based so web and a future iOS app share it:
 | POST | `/api/v1/expenses/:id/confirm` | ✓ | mark an expected expense as paid (`amount`, `spent_on` optional) |
 | GET | `/api/v1/expenses/suggestion?description=` | ✓ | bucket/category/tags used last time for that description |
 | GET/PATCH/DELETE | `/api/v1/recurring_expenses(/:id)` | ✓ | monthly repeats; each new month gets an *expected* copy; delete stops repeating |
-| GET | `/api/v1/savings` | ✓ | savings fund balance + history |
-| POST | `/api/v1/savings/movements` | ✓ | `kind: deposit\|withdrawal, amount, description` |
+| GET | `/api/v1/savings` | ✓ | savings fund: `balance`, `set_aside` (in goals), `free`, `goals`, history |
+| POST | `/api/v1/savings/movements` | ✓ | `kind: deposit\|withdrawal, amount, description, savings_goal_id` (into/out of a goal; without one, free savings) |
+| POST | `/api/v1/savings/goals` | ✓ | `name, amount` (set aside now, from free savings), `target_amount` (optional); returns the fund |
+| PATCH/DELETE | `/api/v1/savings/goals/:id` | ✓ | change what's set aside, the target or name; delete archives it and releases its money |
 | GET | `/api/v1/insights[?month_id=]` | ✓ | a month vs the previous one and the usual (paid expenses only): totals, buckets, categories with trend, what changed and why, tags, month-by-month |
 | GET/POST | `/api/v1/purchases` | ✓ | big things paid outright or in parts: `name, category_id, total_amount, monthly_amount, bucket_id, upfront{amount, source}, first_payment` |
 | GET/PATCH/DELETE | `/api/v1/purchases/:id` | ✓ | with every payment; delete only while nothing is paid |
