@@ -26,8 +26,9 @@ const log = ref(null)
 
 const canAsk = computed(() => !assistant.busy && question.value.trim() !== '')
 
+// Extra local models are local_2, local_3...: the model name tells them apart.
 function providerName(provider) {
-  return PROVIDERS[provider] ?? provider
+  return PROVIDERS[provider] ?? (/^local_\d+$/.test(provider) ? 'Local model' : provider)
 }
 
 // Ready to type as soon as it opens.

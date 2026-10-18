@@ -53,11 +53,17 @@ default: &default
       base_url: <%= ENV.fetch("OPENAI_BASE_URL", "https://api.openai.com/v1") %>
       api_key: <%= ENV["OPENAI_API_KEY"] %>
       model: <%= ENV["OPENAI_MODEL"] %>
-    local:
+    # Local models (Ollama, LM Studio...): LOCAL_MODELS=a,b,c, or one with LOCAL_MODEL.
+    # The first is "local" (the one LLM_CHAT_PROVIDERS uses); the rest are local_2,
+    # local_3... and can be picked in the assistant.
+<% local_models = ENV.fetch("LOCAL_MODELS") { ENV["LOCAL_MODEL"].to_s }.split(",").map(&:strip).reject(&:empty?) %>
+<% local_models.each_with_index do |model, index| %>
+    <%= index.zero? ? "local" : "local_#{index + 1}" %>:
       adapter: openai_compatible
       base_url: <%= ENV.fetch("OLLAMA_URL", "http://localhost:11434") %>/v1
-      model: <%= ENV["LOCAL_MODEL"] %>
+      model: <%= model %>
       requires_key: false
+<% end %>
   tasks:
     chat:
       providers: <%= ENV.fetch("LLM_CHAT_PROVIDERS", "claude,kimi,deepseek,gemini,openai,local") %>

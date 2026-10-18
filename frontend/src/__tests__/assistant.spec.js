@@ -27,6 +27,7 @@ const providers = [
   { name: 'gemini', model: 'gemini-flash-latest' },
   { name: 'local', model: 'buckets-qwen7b' },
   { name: 'claude_haiku', model: 'claude-haiku-5-5' },
+  { name: 'local_2', model: 'buckets-qwen35-9b' },
 ]
 
 beforeEach(() => {
@@ -216,6 +217,7 @@ describe('AssistantPanel', () => {
       'Gemini · gemini-flash-latest',
       'Local model · buckets-qwen7b',
       'Claude Haiku · claude-haiku-5-5',
+      'Local model · buckets-qwen35-9b',
     ])
 
     await select.setValue('gemini')

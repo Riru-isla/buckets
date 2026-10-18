@@ -112,6 +112,7 @@ metadata (provider, model, latency, tokens, error) is logged in `llm_calls`, nev
 - `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-flash-latest`) — the free tier lets Google use what is sent to improve its products: demo data only
 - `OPENAI_API_KEY`, `OPENAI_MODEL`
 - `LOCAL_MODEL`, `OLLAMA_URL` (default `http://localhost:11434`) — any OpenAI-compatible local server, no key needed
+- `LOCAL_MODELS=a,b` — several local models: the first is `local`, the others `local_2`, `local_3`… (pickable in the assistant)
 
 Providers live in `backend/config/llm.yml`; add one there (Anthropic or any OpenAI-compatible API) without code changes.
 
