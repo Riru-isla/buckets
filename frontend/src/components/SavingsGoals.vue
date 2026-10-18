@@ -11,47 +11,66 @@ import MoneyText from './MoneyText.vue'
 const savings = useSavingsStore()
 const action = useAction()
 
-const editingId = ref(null) // a goal's id, 'new', or null
+// What's open: { kind: 'new' }, { kind: 'edit', id } or { kind: 'add' | 'remove', id }.
+const open = ref(null)
 const draft = reactive({ name: '', amount: '', target: '' })
 
-function start(goal = null) {
-  editingId.value = goal?.id ?? 'new'
+function isOpen(kind, goal) {
+  return open.value?.kind === kind && open.value.id === goal.id
+}
+
+function start(kind, goal = null) {
+  open.value = { kind, id: goal?.id }
   draft.name = goal?.name ?? ''
-  draft.amount = goal && Number(goal.amount) > 0 ? goal.amount.replace('.', ',') : ''
+  draft.amount = ''
   draft.target = goal?.target_amount?.replace('.', ',') ?? ''
   action.error.value = ''
 }
 
-function cancel() {
-  editingId.value = null
-}
-
-// Empty amount = nothing set aside; empty target = no target.
-function read() {
-  const amount = draft.amount.trim() === '' ? '0.00' : parseAmount(draft.amount)
-  const target = draft.target.trim() === '' ? '' : parseAmount(draft.target)
-  if (!draft.name.trim()) return { problem: 'Give the goal a name' }
-  if (amount === null) return { problem: 'Enter what to set aside, e.g. 500' }
-  if (target === null) return { problem: 'Enter a target, e.g. 6000, or leave it empty' }
-  return { goal: { name: draft.name.trim(), amount, target_amount: target } }
-}
-
-async function save() {
-  const { goal, problem } = read()
-  if (problem) {
-    action.error.value = problem
-    return
-  }
-  const id = editingId.value
-  const done = await action.run(() =>
-    id === 'new' ? savings.createGoal(goal) : savings.updateGoal(id, goal),
-  )
-  if (done) editingId.value = null
+function close() {
+  open.value = null
 }
 
 // Whole percent of the target already set aside.
 function progress(goal) {
   return Math.round(percentage(goal.amount, goal.target_amount))
+}
+
+// Empty target = no target. Returns null (with the error shown) when invalid.
+function readTarget() {
+  if (draft.target.trim() === '') return ''
+  return parseAmount(draft.target) ?? fail('Enter a target, e.g. 6000, or leave it empty')
+}
+
+function fail(message) {
+  action.error.value = message
+  return null
+}
+
+async function run(task) {
+  if (await action.run(task)) close()
+}
+
+function create() {
+  if (!draft.name.trim()) return fail('Give the goal a name')
+  const amount = draft.amount.trim() === '' ? '0.00' : parseAmount(draft.amount)
+  if (amount === null) return fail('Enter what to set aside, e.g. 500')
+  const target = readTarget()
+  if (target === null) return
+  return run(() => savings.createGoal({ name: draft.name.trim(), amount, target_amount: target }))
+}
+
+function update(goal) {
+  if (!draft.name.trim()) return fail('Give the goal a name')
+  const target = readTarget()
+  if (target === null) return
+  return run(() => savings.updateGoal(goal.id, { name: draft.name.trim(), target_amount: target }))
+}
+
+function move(goal, direction) {
+  const amount = parseAmount(draft.amount)
+  if (amount === null || Number(amount) === 0) return fail('Enter an amount, e.g. 300')
+  return run(() => savings.moveGoal(goal.id, direction, amount))
 }
 
 function remove(goal) {
@@ -62,14 +81,29 @@ function remove(goal) {
 <template>
   <section class="card stack" aria-labelledby="goals-title">
     <h2 id="goals-title">Goals</h2>
-    <p v-if="savings.goals.length === 0 && editingId !== 'new'" class="muted">
+    <p v-if="savings.goals.length === 0 && open?.kind !== 'new'" class="muted">
       Set part of your savings aside for something, like a trip or a new bike. Optional: what you
       don't set aside stays as free savings.
     </p>
 
     <ul v-if="savings.goals.length" class="goal-list">
       <li v-for="goal in savings.goals" :key="goal.id" class="goal">
-        <template v-if="editingId !== goal.id">
+        <form v-if="isOpen('edit', goal)" class="goal-form" @submit.prevent="update(goal)">
+          <label>
+            Name
+            <input v-model="draft.name" maxlength="50" />
+          </label>
+          <label>
+            Target <span class="muted">(optional)</span>
+            <input v-model="draft.target" inputmode="decimal" placeholder="e.g. 6000" />
+          </label>
+          <div class="goal-actions">
+            <button type="submit" class="small" :disabled="action.busy.value">Save</button>
+            <button type="button" class="small secondary" @click="close">Cancel</button>
+          </div>
+        </form>
+
+        <template v-else>
           <div class="goal-head">
             <span class="goal-name">{{ goal.name }}</span>
             <MoneyText :amount="goal.amount" />
@@ -93,10 +127,42 @@ function remove(goal) {
               <template v-else> · reached</template>
             </p>
           </template>
-          <div class="goal-actions">
-            <button type="button" class="link" :disabled="action.busy.value" @click="start(goal)">
-              Edit
+
+          <form
+            v-if="isOpen('add', goal) || isOpen('remove', goal)"
+            class="goal-move"
+            @submit.prevent="move(goal, open.kind)"
+          >
+            <label>
+              {{ open.kind === 'add' ? `Add to ${goal.name}` : `Take out of ${goal.name}` }}
+              <input
+                v-model="draft.amount"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="Amount"
+              />
+            </label>
+            <p class="muted small-text">
+              <template v-if="open.kind === 'add'">
+                From free savings: <MoneyText :amount="savings.free ?? '0.00'" /> available
+              </template>
+              <template v-else>
+                Back to free savings: up to <MoneyText :amount="goal.amount" />
+              </template>
+            </p>
+            <div class="goal-actions">
+              <button type="submit" class="small" :disabled="action.busy.value">
+                {{ open.kind === 'add' ? 'Add' : 'Take out' }}
+              </button>
+              <button type="button" class="small secondary" @click="close">Cancel</button>
+            </div>
+          </form>
+          <div v-else class="goal-actions">
+            <button type="button" class="link" @click="start('add', goal)">Add money</button>
+            <button type="button" class="link" @click="start('remove', goal)">
+              Take money out
             </button>
+            <button type="button" class="link" @click="start('edit', goal)">Edit</button>
             <ConfirmButton
               label="Remove"
               prompt="Remove this goal? Its money goes back to free savings."
@@ -105,59 +171,32 @@ function remove(goal) {
             />
           </div>
         </template>
-        <template v-else>
-          <form class="goal-form" @submit.prevent="save">
-            <input v-model="draft.name" aria-label="Goal name" maxlength="50" />
-            <input
-              v-model="draft.amount"
-              aria-label="Set aside"
-              inputmode="decimal"
-              placeholder="Set aside"
-            />
-            <input
-              v-model="draft.target"
-              aria-label="Target"
-              inputmode="decimal"
-              placeholder="Target (optional)"
-            />
-            <div class="goal-actions">
-              <button type="submit" class="small" :disabled="action.busy.value">Save</button>
-              <button type="button" class="small secondary" @click="cancel">Cancel</button>
-            </div>
-          </form>
-        </template>
       </li>
     </ul>
 
-    <form v-if="editingId === 'new'" class="goal-form" @submit.prevent="save">
-      <input
-        v-model="draft.name"
-        aria-label="Goal name"
-        placeholder="e.g. BMW 1300 GSA"
-        maxlength="50"
-      />
-      <input
-        v-model="draft.amount"
-        aria-label="Set aside"
-        inputmode="decimal"
-        placeholder="Set aside now (optional)"
-      />
-      <input
-        v-model="draft.target"
-        aria-label="Target"
-        inputmode="decimal"
-        placeholder="Target (optional)"
-      />
+    <form v-if="open?.kind === 'new'" class="goal-form" @submit.prevent="create">
+      <label>
+        Name
+        <input v-model="draft.name" placeholder="e.g. BMW 1300 GSA" maxlength="50" />
+      </label>
+      <label>
+        Set aside now <span class="muted">(optional)</span>
+        <input v-model="draft.amount" inputmode="decimal" placeholder="e.g. 500" />
+      </label>
+      <label>
+        Target <span class="muted">(optional)</span>
+        <input v-model="draft.target" inputmode="decimal" placeholder="e.g. 6000" />
+      </label>
       <p class="muted small-text">
         Free to set aside: <MoneyText :amount="savings.free ?? '0.00'" />
       </p>
       <div class="goal-actions">
         <button type="submit" class="small" :disabled="action.busy.value">Create goal</button>
-        <button type="button" class="small secondary" @click="cancel">Cancel</button>
+        <button type="button" class="small secondary" @click="close">Cancel</button>
       </div>
     </form>
-    <div v-else-if="editingId === null">
-      <button type="button" class="secondary small" @click="start()">New goal</button>
+    <div v-else-if="open === null">
+      <button type="button" class="secondary small" @click="start('new')">New goal</button>
     </div>
 
     <p v-if="action.error.value" class="form-error" role="alert">{{ action.error.value }}</p>

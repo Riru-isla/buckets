@@ -73,6 +73,7 @@ Auth is JWT-based so web and a future iOS app share it:
 | GET | `/api/v1/savings` | ✓ | savings fund: `balance`, `set_aside` (in goals), `free`, `goals`, history |
 | POST | `/api/v1/savings/movements` | ✓ | `kind: deposit\|withdrawal, amount, description, savings_goal_id` (into/out of a goal; without one, free savings) |
 | POST | `/api/v1/savings/goals` | ✓ | `name, amount` (set aside now, from free savings), `target_amount` (optional); returns the fund |
+| POST | `/api/v1/savings/goals/:id/move` | ✓ | `direction: add\|remove, amount` (positive): moves money from free savings into the goal or back out; the balance doesn't change |
 | PATCH/DELETE | `/api/v1/savings/goals/:id` | ✓ | change what's set aside, the target or name; delete archives it and releases its money |
 | GET | `/api/v1/insights[?month_id=]` | ✓ | a month vs the previous one and the usual (paid expenses only): totals, buckets, categories with trend, what changed and why, tags, month-by-month |
 | GET/POST | `/api/v1/purchases` | ✓ | big things paid outright or in parts: `name, category_id, total_amount, monthly_amount, bucket_id, upfront{amount, source}, first_payment` |

@@ -123,6 +123,14 @@ describe('savings store', () => {
     await savings.updateGoal(5, { amount: '100.00' })
     expect(api.patch).toHaveBeenCalledWith('/savings/goals/5', { amount: '100.00' })
 
+    api.post.mockResolvedValue({ ...withGoal, free: '50.00' })
+    await savings.moveGoal(5, 'remove', '50.00')
+    expect(api.post).toHaveBeenLastCalledWith('/savings/goals/5/move', {
+      direction: 'remove',
+      amount: '50.00',
+    })
+    expect(savings.free).toBe('50.00')
+
     await savings.removeGoal(5)
     expect(api.delete).toHaveBeenCalledWith('/savings/goals/5')
     expect(savings.goals).toEqual([])
@@ -272,7 +280,14 @@ describe('SavingsGoals', () => {
     return { wrapper, savings: useSavingsStore() }
   }
 
-  const button = (wrapper, label) => wrapper.findAll('button').find((b) => b.text() === label)
+  const button = (node, label) => node.findAll('button').find((b) => b.text() === label)
+  // The input inside the label that starts with this text.
+  const field = (node, label) =>
+    node
+      .findAll('label')
+      .find((l) => l.text().startsWith(label))
+      .get('input')
+  const alert = (wrapper) => wrapper.get('[role="alert"]').text()
 
   it('explains goals when there are none', async () => {
     const { wrapper } = await mountGoals(fund)
@@ -303,9 +318,9 @@ describe('SavingsGoals', () => {
     const { wrapper, savings } = await mountGoals(fund)
     await button(wrapper, 'New goal').trigger('click')
     expect(wrapper.text()).toContain('Free to set aside: 250,00 €')
-    await wrapper.get('[aria-label="Goal name"]').setValue('  BMW 1300 GSA ')
-    await wrapper.get('[aria-label="Set aside"]').setValue('200')
-    await wrapper.get('[aria-label="Target"]').setValue('6.000')
+    await field(wrapper, 'Name').setValue('  BMW 1300 GSA ')
+    await field(wrapper, 'Set aside now').setValue('200')
+    await field(wrapper, 'Target').setValue('6.000')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -317,7 +332,7 @@ describe('SavingsGoals', () => {
     expect(wrapper.find('form').exists()).toBe(false)
 
     await button(wrapper, 'New goal').trigger('click')
-    await wrapper.get('[aria-label="Goal name"]').setValue('E-drums')
+    await field(wrapper, 'Name').setValue('E-drums')
     await wrapper.get('form').trigger('submit')
     expect(savings.createGoal).toHaveBeenLastCalledWith({
       name: 'E-drums',
@@ -326,63 +341,115 @@ describe('SavingsGoals', () => {
     })
   })
 
-  it('validates the form and shows server errors, keeping it open', async () => {
+  it('validates a new goal and shows server errors, keeping the form open', async () => {
     const { wrapper, savings } = await mountGoals({ ...fund, free: null })
     await button(wrapper, 'New goal').trigger('click')
     expect(wrapper.text()).toContain('Free to set aside: 0,00 €')
-    const alert = () => wrapper.get('[role="alert"]').text()
 
     await wrapper.get('form').trigger('submit')
-    expect(alert()).toBe('Give the goal a name')
-    await wrapper.get('[aria-label="Goal name"]').setValue('BMW')
-    await wrapper.get('[aria-label="Set aside"]').setValue('lots')
+    expect(alert(wrapper)).toBe('Give the goal a name')
+    await field(wrapper, 'Name').setValue('BMW')
+    await field(wrapper, 'Set aside now').setValue('lots')
     await wrapper.get('form').trigger('submit')
-    expect(alert()).toBe('Enter what to set aside, e.g. 500')
-    await wrapper.get('[aria-label="Set aside"]').setValue('')
-    await wrapper.get('[aria-label="Target"]').setValue('far')
+    expect(alert(wrapper)).toBe('Enter what to set aside, e.g. 500')
+    await field(wrapper, 'Set aside now').setValue('')
+    await field(wrapper, 'Target').setValue('far')
     await wrapper.get('form').trigger('submit')
-    expect(alert()).toBe('Enter a target, e.g. 6000, or leave it empty')
+    expect(alert(wrapper)).toBe('Enter a target, e.g. 6000, or leave it empty')
     expect(savings.createGoal).not.toHaveBeenCalled()
 
-    savings.createGoal.mockRejectedValue(new Error('You can set aside up to 250.00 for this goal'))
-    await wrapper.get('[aria-label="Target"]').setValue('')
-    await wrapper.get('[aria-label="Set aside"]').setValue('300')
+    savings.createGoal.mockRejectedValue(new Error('Your free savings are 250.00'))
+    await field(wrapper, 'Target').setValue('')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
-    expect(alert()).toBe('You can set aside up to 250.00 for this goal')
+    expect(alert(wrapper)).toBe('Your free savings are 250.00')
     expect(wrapper.find('form').exists()).toBe(true)
 
     await button(wrapper, 'Cancel').trigger('click')
     expect(wrapper.find('form').exists()).toBe(false)
   })
 
-  it('edits a goal in place', async () => {
+  it('edits the name and target in place, with labelled fields', async () => {
     const { wrapper, savings } = await mountGoals()
-    await wrapper.findAll('.goal')[0].get('button.link').trigger('click')
+    await button(wrapper.findAll('.goal')[0], 'Edit').trigger('click')
 
-    expect(wrapper.get('[aria-label="Goal name"]').element.value).toBe('BMW')
-    expect(wrapper.get('[aria-label="Set aside"]').element.value).toBe('200,00')
-    expect(wrapper.get('[aria-label="Target"]').element.value).toBe('800,00')
+    expect(field(wrapper, 'Name').element.value).toBe('BMW')
+    expect(field(wrapper, 'Target').element.value).toBe('800,00')
     expect(button(wrapper, 'New goal')).toBeUndefined()
 
-    await wrapper.get('[aria-label="Goal name"]').setValue('BMW 1300 GSA')
-    await wrapper.get('[aria-label="Set aside"]').setValue('350')
-    await wrapper.get('[aria-label="Target"]').setValue('')
+    await field(wrapper, 'Name').setValue('BMW 1300 GSA')
+    await field(wrapper, 'Target').setValue('')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(savings.updateGoal).toHaveBeenCalledWith(5, {
       name: 'BMW 1300 GSA',
-      amount: '350.00',
       target_amount: '',
     })
+    expect(wrapper.find('form').exists()).toBe(false)
   })
 
-  it('edits a goal with nothing set aside and no target', async () => {
-    const empty = { ...fundWithGoals, goals: [{ id: 6, name: 'E-drums', amount: '0.00' }] }
-    const { wrapper } = await mountGoals(empty)
-    await wrapper.get('.goal button.link').trigger('click')
-    expect(wrapper.get('[aria-label="Set aside"]').element.value).toBe('')
-    expect(wrapper.get('[aria-label="Target"]').element.value).toBe('')
+  it('validates edits', async () => {
+    const { wrapper, savings } = await mountGoals()
+    await button(wrapper.findAll('.goal')[1], 'Edit').trigger('click')
+    expect(field(wrapper, 'Target').element.value).toBe('')
+
+    await field(wrapper, 'Name').setValue(' ')
+    await wrapper.get('form').trigger('submit')
+    expect(alert(wrapper)).toBe('Give the goal a name')
+    await field(wrapper, 'Name').setValue('E-drums')
+    await field(wrapper, 'Target').setValue('far')
+    await wrapper.get('form').trigger('submit')
+    expect(alert(wrapper)).toBe('Enter a target, e.g. 6000, or leave it empty')
+    expect(savings.updateGoal).not.toHaveBeenCalled()
+  })
+
+  it('adds free savings to a goal', async () => {
+    const { wrapper, savings } = await mountGoals({ ...fundWithGoals, free: '500.00' })
+    const bmw = () => wrapper.findAll('.goal')[0]
+    await button(bmw(), 'Add money').trigger('click')
+
+    expect(bmw().text()).toContain('From free savings: 500,00 € available')
+    await field(bmw(), 'Add to BMW').setValue('300')
+    await bmw().get('form').trigger('submit')
+    await flushPromises()
+
+    expect(savings.moveGoal).toHaveBeenCalledWith(5, 'add', '300.00')
+    expect(bmw().find('form').exists()).toBe(false)
+  })
+
+  it('takes money out of a goal back to free savings', async () => {
+    const { wrapper, savings } = await mountGoals({ ...fundWithGoals, free: null })
+    const bmw = () => wrapper.findAll('.goal')[0]
+    await button(bmw(), 'Add money').trigger('click')
+    expect(bmw().text()).toContain('From free savings: 0,00 € available')
+    await button(bmw(), 'Cancel').trigger('click')
+
+    await button(bmw(), 'Take money out').trigger('click')
+    expect(bmw().text()).toContain('Back to free savings: up to 200,00 €')
+    await field(bmw(), 'Take out of BMW').setValue('124')
+    await bmw().get('form').trigger('submit')
+    await flushPromises()
+
+    expect(savings.moveGoal).toHaveBeenCalledWith(5, 'remove', '124.00')
+  })
+
+  it('validates moves and shows server errors', async () => {
+    const { wrapper, savings } = await mountGoals()
+    const bmw = () => wrapper.findAll('.goal')[0]
+    await button(bmw(), 'Take money out').trigger('click')
+
+    await bmw().get('form').trigger('submit')
+    expect(alert(wrapper)).toBe('Enter an amount, e.g. 300')
+    await field(bmw(), 'Take out of BMW').setValue('0')
+    await bmw().get('form').trigger('submit')
+    expect(savings.moveGoal).not.toHaveBeenCalled()
+
+    savings.moveGoal.mockRejectedValue(new Error('BMW has 200.00: you can take out up to that'))
+    await field(bmw(), 'Take out of BMW').setValue('500')
+    await bmw().get('form').trigger('submit')
+    await flushPromises()
+    expect(alert(wrapper)).toBe('BMW has 200.00: you can take out up to that')
+    expect(bmw().find('form').exists()).toBe(true)
   })
 
   it('removes a goal after confirming', async () => {

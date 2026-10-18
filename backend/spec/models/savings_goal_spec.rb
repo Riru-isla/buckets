@@ -21,7 +21,7 @@ RSpec.describe SavingsGoal do
       goal = household.savings_goals.new(name: "BMW", amount: "700.01")
 
       expect { goal.save_setting_aside! }
-        .to raise_error(SavingsMovement::InsufficientFunds, "You can set aside up to 700.00 for this goal: that's what is free in your savings")
+        .to raise_error(SavingsMovement::InsufficientFunds, "Your free savings are 700.00: you can add up to that to BMW")
       expect(goal).not_to be_persisted
     end
 
@@ -36,6 +36,36 @@ RSpec.describe SavingsGoal do
 
     it "validates first" do
       expect { household.savings_goals.new(name: "", amount: 1).save_setting_aside! }.to raise_error(ActiveRecord::RecordInvalid)
+    end
+  end
+
+  describe "#move!" do
+    let(:bmw) { create(:savings_goal, household: household, name: "BMW", amount: "300.00") }
+
+    before { create(:savings_goal, household: household, amount: "200.00") }
+
+    it "adds free savings to the goal, or takes money back out to free savings" do
+      bmw.move!("300")
+      expect(bmw.reload.amount).to eq(600)
+      expect(household.free_savings).to eq(200)
+
+      bmw.move!(BigDecimal("-124"))
+      expect(bmw.reload.amount).to eq(476)
+      expect(household.reload).to have_attributes(savings_balance: 1000, free_savings: 324)
+    end
+
+    it "refuses to add more than is free or take out more than the goal has" do
+      expect { bmw.move!(501) }
+        .to raise_error(SavingsMovement::InsufficientFunds, "Your free savings are 500.00: you can add up to that to BMW")
+      expect { bmw.move!(-301) }
+        .to raise_error(SavingsMovement::InsufficientFunds, "BMW has 300.00: you can take out up to that")
+      expect(bmw.reload.amount).to eq(300)
+    end
+
+    it "uses the goal's latest amount, not a stale copy" do
+      stale = described_class.find(bmw.id)
+      bmw.move!(-300)
+      expect { stale.move!(-1) }.to raise_error(SavingsMovement::InsufficientFunds, /has 0.00/)
     end
   end
 

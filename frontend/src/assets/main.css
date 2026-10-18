@@ -1605,3 +1605,11 @@ input[type='checkbox'] {
   flex-direction: column;
   gap: 8px;
 }
+.goal-move {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.goal-move p {
+  margin: 0;
+}

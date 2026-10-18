@@ -34,6 +34,11 @@ export const useSavingsStore = defineStore('savings', {
       this.apply(await api.patch(`/savings/goals/${id}`, changes))
     },
 
+    // Moves money from free savings into a goal ('add') or back out of it ('remove').
+    async moveGoal(id, direction, amount) {
+      this.apply(await api.post(`/savings/goals/${id}/move`, { direction, amount }))
+    },
+
     // Archives it: its money goes back to free savings.
     async removeGoal(id) {
       this.apply(await api.delete(`/savings/goals/${id}`))

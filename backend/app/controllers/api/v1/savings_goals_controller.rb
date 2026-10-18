@@ -22,6 +22,22 @@ module Api
         render_fund
       end
 
+      # POST /api/v1/savings/goals/:id/move { direction: add|remove, amount }
+      # Moves money from free savings into the goal (add) or back out of it (remove).
+      # amount is always positive; the direction decides which way.
+      def move
+        direction = params[:direction].to_s
+        unless %w[add remove].include?(direction)
+          return render_error(:unprocessable_content, "invalid_direction", "Direction must be add or remove")
+        end
+
+        amount = positive_amount
+        return render_error(:unprocessable_content, "invalid_amount", "Enter an amount greater than 0") unless amount
+
+        find_goal.move!(direction == "add" ? amount : -amount)
+        render_fund
+      end
+
       # DELETE /api/v1/savings/goals/:id -> archives it; its money goes back to free savings
       def destroy
         find_goal.archive!
@@ -38,6 +54,13 @@ module Api
         permitted = params.permit(:name, :amount, :target_amount)
         permitted[:amount] = 0 if permitted.key?(:amount) && permitted[:amount].blank?
         permitted
+      end
+
+      def positive_amount
+        amount = BigDecimal(params[:amount].to_s)
+        amount if amount.positive?
+      rescue ArgumentError
+        nil
       end
 
       def render_fund(status: :ok)

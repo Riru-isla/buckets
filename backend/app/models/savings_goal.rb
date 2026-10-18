@@ -19,13 +19,26 @@ class SavingsGoal < ApplicationRecord
     validate!
     transaction do
       household.lock!
-      others = household.savings_goals.active.where.not(id: id).sum(:amount)
-      available = household.savings_balance - others
-      if amount > available
+      ensure_free_savings_cover!
+      save!
+    end
+    self
+  end
+
+  # Moves money between free savings and this goal: positive adds to the goal,
+  # negative takes it back out to free savings. The fund balance doesn't change.
+  def move!(change)
+    change = BigDecimal(change.to_s)
+    transaction do
+      household.lock! # goals only change under it, so the reload below is current
+      reload
+      if -change > amount
         raise SavingsMovement::InsufficientFunds,
-              "You can set aside up to #{Money.format(available)} for this goal: that's what is free in your savings"
+              "#{name} has #{Money.format(amount)}: you can take out up to that"
       end
 
+      self.amount = amount + change
+      ensure_free_savings_cover!
       save!
     end
     self
@@ -38,5 +51,17 @@ class SavingsGoal < ApplicationRecord
 
   def remaining
     target_amount && [ target_amount - amount, 0 ].max
+  end
+
+  private
+
+  def ensure_free_savings_cover!
+    others = household.savings_goals.active.where.not(id: id).sum(:amount)
+    available = household.savings_balance - others
+    return if amount <= available
+
+    free = available - (amount_in_database || 0)
+    raise SavingsMovement::InsufficientFunds,
+          "Your free savings are #{Money.format(free)}: you can add up to that to #{name.presence || 'this goal'}"
   end
 end
