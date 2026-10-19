@@ -191,18 +191,19 @@ module Assistant
       # Unknown ids are errors, not an empty list the model would read as "nothing spent".
       @household.buckets.find(bucket_id) if bucket_id
       @household.categories.find(category_id) if category_id
-      expenses = month.expenses.includes(:bucket, :category, :tags, :purchase).newest_first
-      expenses = expenses.where({ bucket_id:, category_id:, status: }.compact)
+      matching = month.expenses.where({ bucket_id:, category_id:, status: }.compact)
       if tag
-        expenses = expenses.where(id: ExpenseTag.joins(:tag).where(tags: { name: Tag.normalize(tag) }).select(:expense_id))
+        matching = matching.where(id: ExpenseTag.joins(:tag).where(tags: { name: Tag.normalize(tag) }).select(:expense_id))
       end
-      total = expenses.count
+      total = matching.count
       {
         month: { id: month.id, year: month.starts_on.year, month: month.starts_on.month, status: month.status },
         count: total,
-        paid_total: Money.format(expenses.confirmed.sum(:amount)),
+        # Summed without preloading: with the tags joined in, an expense with two
+        # tags would be counted twice.
+        paid_total: Money.format(matching.confirmed.sum(:amount)),
         truncated: total > MAX_EXPENSES,
-        expenses: expenses.limit(MAX_EXPENSES).map do |expense|
+        expenses: matching.includes(:bucket, :category, :tags, :purchase).newest_first.limit(MAX_EXPENSES).map do |expense|
           {
             description: expense.description, amount: Money.format(expense.amount), status: expense.status,
             spent_on: expense.spent_on&.iso8601, bucket: expense.bucket.name, category: expense.category.name,

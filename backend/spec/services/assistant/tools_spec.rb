@@ -141,6 +141,16 @@ RSpec.describe Assistant::Tools do
       expect(data("list_expenses", { category_id: paid.category_id })["count"]).to eq(1)
     end
 
+    it "counts an expense with several tags once in the total" do
+      create(:expense, household: household, description: "Warhammer tournament", amount: "45.00")
+        .tap { it.update!(tag_names: %w[friends warhammer]) }
+
+      result = data("list_expenses", { tag: "warhammer" })
+
+      expect(result).to include("count" => 2, "paid_total" => "95.00")
+      expect(data("list_expenses")).to include("count" => 3, "paid_total" => "95.00")
+    end
+
     it "names the purchase an expense pays for" do
       iphone = create(:purchase, household: household, name: "iPhone")
       paid.update!(purchase: iphone)
