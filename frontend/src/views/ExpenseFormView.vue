@@ -5,11 +5,13 @@ import { useBudgetStore } from '@/stores/budget'
 import { useCatalogStore } from '@/stores/catalog'
 import { useExpensesStore } from '@/stores/expenses'
 import { usePurchasesStore } from '@/stores/purchases'
+import { useReceiptsStore } from '@/stores/receipts'
 import { useAction } from '@/composables/useAction'
 import { todayISO } from '@/utils/dates'
 import { parseAmount } from '@/utils/money'
 import { lastBucket, rememberBucket } from '@/utils/preferences'
 import ConfirmButton from '@/components/ConfirmButton.vue'
+import ReceiptPhoto from '@/components/ReceiptPhoto.vue'
 import TagInput from '@/components/TagInput.vue'
 
 const route = useRoute()
@@ -18,9 +20,15 @@ const budget = useBudgetStore()
 const catalog = useCatalogStore()
 const expenses = useExpensesStore()
 const purchases = usePurchasesStore()
+const receipts = useReceiptsStore()
 const { busy, error, run } = useAction()
 
 const expenseId = computed(() => (route.params.id ? Number(route.params.id) : null))
+// A new expense from a receipt photo: filled in with what the model read.
+const receiptId = computed(() =>
+  !expenseId.value && route.query.receipt ? Number(route.query.receipt) : null,
+)
+const receipt = ref(null)
 const loaded = ref(false)
 const loadFailed = ref(false)
 const original = ref(null)
@@ -57,6 +65,7 @@ onMounted(async () => {
     ])
     if (expenseId.value) fillFrom(await expenses.fetch(expenseId.value))
     else setDefaults()
+    if (receiptId.value) fillFromReceipt((receipt.value = await receipts.fetch(receiptId.value)))
   }))
   loaded.value = true
 })
@@ -75,6 +84,25 @@ function fillFrom(expense) {
     purchase_id: expense.purchase_id,
     repeats_monthly: expense.repeats_monthly,
   })
+}
+
+// Takes what the model read, keeping only buckets and categories that exist.
+// Those count as picked, so typing the description doesn't replace them.
+function fillFromReceipt({ proposal }) {
+  if (!proposal) return
+  form.amount = proposal.amount?.replace('.', ',') ?? ''
+  form.description = proposal.description
+  if (proposal.spent_on) form.spent_on = proposal.spent_on
+  form.note = proposal.note ?? ''
+  form.tags = [...(proposal.tags ?? [])]
+  if (bucketIds.value.includes(proposal.bucket_id)) {
+    form.bucket_id = proposal.bucket_id
+    touched.bucket = true
+  }
+  if (catalog.categories.some((c) => c.id === proposal.category_id)) {
+    form.category_id = proposal.category_id
+    touched.category = true
+  }
 }
 
 function setDefaults() {
@@ -128,6 +156,7 @@ async function submit() {
     note: form.note.trim() || null,
     status: form.paid ? 'confirmed' : 'expected',
     spent_on: form.paid ? form.spent_on : null,
+    ...(receiptId.value && { receipt_id: receiptId.value }),
   }
   const saved = await run(async () => {
     if (expenseId.value) {
@@ -137,8 +166,10 @@ async function submit() {
       rememberBucket(form.bucket_id)
     }
   })
-  // New expenses go back to the dashboard; edits return to the bucket.
-  if (saved) router.push(expenseId.value ? `/buckets/${form.bucket_id}` : '/')
+  // New expenses go back to the dashboard (or the receipts); edits return to the bucket.
+  if (!saved) return
+  if (expenseId.value) router.push(`/buckets/${form.bucket_id}`)
+  else router.push(receiptId.value ? '/receipts' : '/')
 }
 
 async function remove() {
@@ -159,91 +190,107 @@ async function remove() {
     <p v-else-if="buckets.length === 0" class="card muted">
       You need a bucket first. <RouterLink to="/plan">Set up your buckets</RouterLink>.
     </p>
-    <form v-else class="card stack" @submit.prevent="submit">
-      <label>
-        Amount
-        <input
-          v-model="form.amount"
-          class="big-input"
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder="0,00"
-          :autofocus="!expenseId"
-        />
-      </label>
-      <label>
-        What was it?
-        <input
-          v-model="form.description"
-          maxlength="100"
-          placeholder="e.g. Mercadona"
-          @change="suggest"
-        />
-      </label>
-      <label>
-        Bucket
-        <select v-model="form.bucket_id" @change="touched.bucket = true">
-          <option
-            v-for="allocation in buckets"
-            :key="allocation.bucket_id"
-            :value="allocation.bucket_id"
+    <template v-else>
+      <figure v-if="receipt" class="card receipt-preview">
+        <ReceiptPhoto :id="receipt.id" />
+        <figcaption class="prefill-note" role="status">
+          <template v-if="receipt.proposal">
+            📝 Filled in from this receipt by {{ receipt.model }}. Check everything, then click “Add
+            expense”.
+          </template>
+          <template v-else
+            >The model couldn't read it ({{ receipt.error }}): fill it in by hand.</template
           >
-            {{ allocation.bucket_name }}
-          </option>
-        </select>
-      </label>
-      <label>
-        Category
-        <select v-model="form.category_id" @change="touched.category = true">
-          <option v-for="category in catalog.categories" :key="category.id" :value="category.id">
-            {{ category.name }}
-          </option>
-        </select>
-      </label>
-      <label v-if="purchaseOptions.length">
-        Part of a purchase <span class="muted">(optional)</span>
-        <select v-model="form.purchase_id">
-          <option :value="null">No</option>
-          <option v-for="purchase in purchaseOptions" :key="purchase.id" :value="purchase.id">
-            {{ purchase.name }}
-          </option>
-        </select>
-      </label>
-      <div class="field">
-        <span class="field-label">Tags</span>
-        <TagInput v-model="form.tags" :suggestions="catalog.tagNames" />
-      </div>
+        </figcaption>
+      </figure>
+      <form class="card stack" @submit.prevent="submit">
+        <label>
+          Amount
+          <input
+            v-model="form.amount"
+            class="big-input"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="0,00"
+            :autofocus="!expenseId"
+          />
+        </label>
+        <label>
+          What was it?
+          <input
+            v-model="form.description"
+            maxlength="100"
+            placeholder="e.g. Mercadona"
+            @change="suggest"
+          />
+        </label>
+        <label>
+          Bucket
+          <select v-model="form.bucket_id" @change="touched.bucket = true">
+            <option
+              v-for="allocation in buckets"
+              :key="allocation.bucket_id"
+              :value="allocation.bucket_id"
+            >
+              {{ allocation.bucket_name }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Category
+          <select v-model="form.category_id" @change="touched.category = true">
+            <option v-for="category in catalog.categories" :key="category.id" :value="category.id">
+              {{ category.name }}
+            </option>
+          </select>
+        </label>
+        <label v-if="purchaseOptions.length">
+          Part of a purchase <span class="muted">(optional)</span>
+          <select v-model="form.purchase_id">
+            <option :value="null">No</option>
+            <option v-for="purchase in purchaseOptions" :key="purchase.id" :value="purchase.id">
+              {{ purchase.name }}
+            </option>
+          </select>
+        </label>
+        <div class="field">
+          <span class="field-label">Tags</span>
+          <TagInput v-model="form.tags" :suggestions="catalog.tagNames" />
+        </div>
 
-      <label class="inline">
-        <input v-model="form.paid" type="checkbox" />
-        Already paid
-      </label>
-      <label v-if="form.paid">
-        Date
-        <input v-model="form.spent_on" type="date" required />
-      </label>
-      <p v-else class="muted">It will show as expected in the bucket until you mark it as paid.</p>
+        <label class="inline">
+          <input v-model="form.paid" type="checkbox" />
+          Already paid
+        </label>
+        <label v-if="form.paid">
+          Date
+          <input v-model="form.spent_on" type="date" required />
+        </label>
+        <p v-else class="muted">
+          It will show as expected in the bucket until you mark it as paid.
+        </p>
 
-      <label class="inline">
-        <input v-model="form.repeats_monthly" type="checkbox" />
-        Repeats every month
-      </label>
-      <p v-if="repeatChange" class="muted">{{ repeatChange }}</p>
+        <label class="inline">
+          <input v-model="form.repeats_monthly" type="checkbox" />
+          Repeats every month
+        </label>
+        <p v-if="repeatChange" class="muted">{{ repeatChange }}</p>
 
-      <label>
-        Note <span class="muted">(optional)</span>
-        <textarea v-model="form.note" rows="2" maxlength="500"></textarea>
-      </label>
+        <label>
+          Note <span class="muted">(optional)</span>
+          <textarea v-model="form.note" rows="2" maxlength="500"></textarea>
+        </label>
 
-      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-      <button type="submit" :disabled="busy">{{ expenseId ? 'Save' : 'Add expense' }}</button>
-      <ConfirmButton
-        v-if="expenseId"
-        label="Delete expense"
-        prompt="Delete this expense?"
-        confirm-label="Delete"
-        @confirm="remove"
-      />
-    </form>
+        <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+        <button type="submit" :disabled="busy">{{ expenseId ? 'Save' : 'Add expense' }}</button>
+        <ConfirmButton
+          v-if="expenseId"
+          label="Delete expense"
+          prompt="Delete this expense?"
+          confirm-label="Delete"
+          @confirm="remove"
+        />
+      </form>
+    </template>
   </main>
 </template>

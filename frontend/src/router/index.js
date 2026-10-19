@@ -12,6 +12,7 @@ import PurchaseFormView from '@/views/PurchaseFormView.vue'
 import PurchasesView from '@/views/PurchasesView.vue'
 import PurchaseView from '@/views/PurchaseView.vue'
 import RegisterView from '@/views/RegisterView.vue'
+import ReceiptsView from '@/views/ReceiptsView.vue'
 import SavingsView from '@/views/SavingsView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 
@@ -52,6 +53,7 @@ export const routes = [
     component: PurchaseView,
     meta: { requiresAuth: true },
   },
+  { path: '/receipts', name: 'receipts', component: ReceiptsView, meta: { requiresAuth: true } },
   { path: '/settings', name: 'settings', component: SettingsView, meta: { requiresAuth: true } },
   { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
   { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },

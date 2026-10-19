@@ -1,7 +1,7 @@
 # Talking to AI providers through one interface, whichever provider it is.
 #
 # Messages passed to providers use a provider-neutral shape:
-#   { role: :user, text: "..." }
+#   { role: :user, text: "...", images: [{ media_type: "image/jpeg", data: <base64> }] (optional) }
 #   { role: :assistant, text: "...", tool_calls: [{ id:, name:, input: }], native: <provider blocks> }
 #   { role: :tool_results, results: [{ id:, content: "...", is_error: false }] }
 # Each provider translates them to its own API format.

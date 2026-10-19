@@ -42,7 +42,7 @@ module Llm
       def native_messages(message)
         case message[:role]
         when :user
-          [ { role: "user", content: message[:text] } ]
+          [ { role: "user", content: user_content(message) } ]
         when :assistant
           # Tool calls go back exactly as the provider sent them when we have them:
           # some add fields that must be returned (Gemini's thought signatures).
@@ -53,6 +53,14 @@ module Llm
         else # :tool_results
           message[:results].map { { role: "tool", tool_call_id: it[:id], content: it[:content] } }
         end
+      end
+
+      # Text, or text plus images as data URLs.
+      def user_content(message)
+        return message[:text] if message[:images].blank?
+
+        [ { type: "text", text: message[:text] },
+          *message[:images].map { { type: "image_url", image_url: { url: "data:#{it[:media_type]};base64,#{it[:data]}" } } } ]
       end
 
       def post(path, body)

@@ -70,6 +70,10 @@ default: &default
   tasks:
     chat:
       providers: <%= ENV.fetch("LLM_CHAT_PROVIDERS", "claude,kimi,deepseek,gemini,openai,local") %>
+    # Reading receipt photos: needs a model that sees images. Local first: the
+    # photo stays on this Mac unless the local model is unavailable.
+    receipt:
+      providers: <%= ENV.fetch("LLM_RECEIPT_PROVIDERS", "local,claude,gemini,openai") %>
 
 development:
   <<: *default
@@ -106,3 +110,5 @@ test:
   tasks:
     chat:
       providers: claude,kimi,unconfigured,local
+    receipt:
+      providers: local,claude

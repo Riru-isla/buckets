@@ -93,6 +93,44 @@ describe('api client', () => {
     })
   })
 
+  it('uploads files as multipart, without a JSON content type', async () => {
+    tokens.save({ access_token: 'access-1', refresh_token: 'refresh-1' })
+    fetchMock.mockResolvedValue(jsonResponse(202, { receipt: { id: 1 } }))
+    const form = new FormData()
+    form.append('photo', new Blob(['x'], { type: 'image/jpeg' }), 'receipt.jpg')
+
+    await expect(api.upload('/receipts', form)).resolves.toEqual({ receipt: { id: 1 } })
+
+    const [, options] = fetchMock.mock.calls[0]
+    expect(options.body).toBe(form)
+    expect(options.headers).toEqual({
+      Accept: 'application/json',
+      Authorization: 'Bearer access-1',
+    })
+  })
+
+  it('downloads files behind the login as blobs, with JSON errors', async () => {
+    const image = new Blob(['png'], { type: 'image/png' })
+    const json = vi.fn()
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json,
+      blob: () => Promise.resolve(image),
+    })
+
+    await expect(api.blob('/receipts/1/photo')).resolves.toBe(image)
+    expect(json).not.toHaveBeenCalled()
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(404, { error: { code: 'not_found', message: 'Gone' } }),
+    )
+    await expect(api.blob('/receipts/2/photo')).rejects.toMatchObject({
+      status: 404,
+      message: 'Gone',
+    })
+  })
+
   it('refreshes once on 401 and retries with the new token', async () => {
     tokens.save({ access_token: 'old', refresh_token: 'refresh-1' })
     fetchMock

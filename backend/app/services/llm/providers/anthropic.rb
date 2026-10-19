@@ -42,7 +42,7 @@ module Llm
       def native_message(message)
         case message[:role]
         when :user
-          { role: "user", content: message[:text] }
+          { role: "user", content: user_content(message) }
         when :assistant
           { role: "assistant", content: message[:native] || message[:text] }
         else # :tool_results
@@ -50,6 +50,14 @@ module Llm
             { type: "tool_result", tool_use_id: result[:id], content: result[:content], is_error: result[:is_error] }
           end }
         end
+      end
+
+      # Text, or the images followed by the text.
+      def user_content(message)
+        return message[:text] if message[:images].blank?
+
+        [ *message[:images].map { { type: "image", source: { type: "base64", media_type: it[:media_type], data: it[:data] } } },
+          { type: "text", text: message[:text] } ]
       end
 
       def parse(message)

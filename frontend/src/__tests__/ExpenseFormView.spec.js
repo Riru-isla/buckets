@@ -4,6 +4,7 @@ import ExpenseFormView from '@/views/ExpenseFormView.vue'
 import { useBudgetStore } from '@/stores/budget'
 import { useCatalogStore } from '@/stores/catalog'
 import { useExpensesStore } from '@/stores/expenses'
+import { useReceiptsStore } from '@/stores/receipts'
 import { rememberBucket } from '@/utils/preferences'
 import { todayISO } from '@/utils/dates'
 import {
@@ -389,5 +390,98 @@ describe('ExpenseFormView', () => {
       global: { plugins: [pinia], stubs: { RouterLink: RouterLinkStub } },
     })
     expect(wrapper.text()).toContain('Loading…')
+  })
+
+  describe('from a receipt photo', () => {
+    const receipt = (proposal) => ({
+      id: 8,
+      status: proposal ? 'to_review' : 'failed',
+      proposal,
+      model: 'buckets-qwen35-9b',
+      error: proposal ? null : "Couldn't read it: blurry",
+    })
+
+    async function mountFromReceipt(found) {
+      route = { params: {}, query: { receipt: '8' } }
+      const pinia = testingPinia({
+        budget: { month: sampleMonth() },
+        catalog: { categories: sampleCategories(), tags: [] },
+      })
+      const receipts = useReceiptsStore(pinia)
+      receipts.fetch.mockResolvedValue(found)
+      const expenses = useExpensesStore(pinia)
+      expenses.suggestion.mockResolvedValue({ bucket_id: 41, category_id: 63, tags: ['x'] })
+      const wrapper = mount(ExpenseFormView, {
+        global: { plugins: [pinia], stubs: { RouterLink: RouterLinkStub, ReceiptPhoto: true } },
+      })
+      await flushPromises()
+      return { wrapper, receipts, expenses }
+    }
+
+    it('shows the photo, fills in what the model read, and accepts the receipt on save', async () => {
+      const { wrapper, receipts, expenses } = await mountFromReceipt(
+        receipt({
+          description: 'Supermercado Ejemplo',
+          amount: '15.25',
+          spent_on: '2026-10-14',
+          bucket_id: 42,
+          category_id: 61,
+          tags: ['food'],
+          note: 'milk',
+        }),
+      )
+
+      expect(receipts.fetch).toHaveBeenCalledWith(8)
+      expect(wrapper.find('receipt-photo-stub').exists()).toBe(true)
+      expect(wrapper.get('.prefill-note').text()).toContain(
+        'Filled in from this receipt by buckets-qwen35-9b',
+      )
+      expect(input(wrapper, 'Amount').element.value).toBe('15,25')
+      expect(input(wrapper, 'What was it?').element.value).toBe('Supermercado Ejemplo')
+
+      await input(wrapper, 'What was it?').trigger('blur')
+      await flushPromises()
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+
+      expect(expenses.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: '15.25',
+          description: 'Supermercado Ejemplo',
+          bucket_id: 42,
+          category_id: 61,
+          tags: ['food'],
+          note: 'milk',
+          spent_on: '2026-10-14',
+          receipt_id: 8,
+        }),
+      )
+      expect(push).toHaveBeenCalledWith('/receipts')
+    })
+
+    it('keeps the defaults for unknown choices and missing values', async () => {
+      const { wrapper, expenses } = await mountFromReceipt(
+        receipt({ description: 'Bar', bucket_id: 999, category_id: 999 }),
+      )
+      expect(input(wrapper, 'Amount').element.value).toBe('')
+      await input(wrapper, 'Amount').setValue('3,5')
+      await wrapper.get('form').trigger('submit')
+      expect(expenses.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bucket_id: 41,
+          category_id: 63,
+          note: null,
+          spent_on: todayISO(),
+        }),
+      )
+    })
+
+    it('says when the model could not read it, to fill it in by hand', async () => {
+      const { wrapper } = await mountFromReceipt(receipt(null))
+      expect(wrapper.get('.prefill-note').text()).toBe(
+        "The model couldn't read it (Couldn't read it: blurry): fill it in by hand.",
+      )
+      expect(input(wrapper, 'Amount').element.value).toBe('')
+    })
   })
 })

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mount, RouterLinkStub } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import App from '@/App.vue'
 import { useAssistantStore } from '@/stores/assistant'
+import { useReceiptsStore } from '@/stores/receipts'
 import { sampleUser, testingPinia } from './helpers'
 
 let path = '/'
@@ -31,10 +32,36 @@ describe('App', () => {
       '/insights',
       '/savings',
       '/purchases',
+      '/receipts',
       '/settings',
       '/expenses/new',
     ])
     expect(wrapper.get('a.fab').text()).toBe('+ Expense')
+  })
+
+  it('counts the receipts waiting for a review in the menu', async () => {
+    path = '/plan'
+    const pinia = testingPinia({
+      auth: { user: sampleUser() },
+      receipts: { list: [{ status: 'to_review' }, { status: 'to_review' }, { status: 'reading' }] },
+    })
+    const wrapper = mount(App, {
+      global: {
+        plugins: [pinia],
+        stubs: { RouterLink: RouterLinkStub, RouterView: true, AssistantPanel: true },
+      },
+    })
+    expect(useReceiptsStore(pinia).load).toHaveBeenCalled()
+    expect(wrapper.get('.nav-count').text()).toBe('2')
+
+    useReceiptsStore(pinia).load.mockRejectedValue(new Error('offline'))
+    mount(App, {
+      global: {
+        plugins: [pinia],
+        stubs: { RouterLink: RouterLinkStub, RouterView: true, AssistantPanel: true },
+      },
+    })
+    await flushPromises()
   })
 
   it('opens and closes the assistant from its floating button on every page', async () => {

@@ -1647,3 +1647,95 @@ button.link.muted-link {
   border-radius: 10px;
   background: var(--accent-soft);
 }
+
+/* Receipts */
+.receipt-add {
+  cursor: pointer;
+}
+.receipt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.receipt {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.receipt-photo {
+  flex: 0 0 88px;
+  width: 88px;
+  height: 116px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.receipt-photo.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4px;
+}
+.receipt-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.receipt-body p {
+  margin: 0;
+}
+.receipt-status {
+  font-weight: 600;
+}
+.receipt.to_review .receipt-status {
+  color: var(--accent);
+}
+.receipt.failed .receipt-status {
+  color: var(--danger);
+}
+.receipt.rejected,
+.receipt.accepted {
+  opacity: 0.7;
+}
+.receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.receipt-actions .button-link {
+  display: inline-block;
+  padding: 6px 14px;
+}
+.receipt-preview {
+  margin: 0 0 12px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.receipt-preview .receipt-photo {
+  flex-basis: 140px;
+  width: 140px;
+  height: auto;
+  max-height: 320px;
+  object-fit: contain;
+}
+.nav-count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  text-align: center;
+}

@@ -1,13 +1,32 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAssistantStore } from '@/stores/assistant'
+import { useReceiptsStore } from '@/stores/receipts'
 import AssistantPanel from '@/components/AssistantPanel.vue'
 
 const auth = useAuthStore()
 const assistant = useAssistantStore()
+const receipts = useReceiptsStore()
 const route = useRoute()
+
+// The menu shows how many receipts wait for a review.
+watch(
+  () => auth.isAuthenticated,
+  (signedIn) => {
+    if (signedIn) loadReceipts()
+  },
+  { immediate: true },
+)
+
+async function loadReceipts() {
+  try {
+    await receipts.load()
+  } catch {
+    // Only the count is missing; the Receipts page shows any error.
+  }
+}
 
 // Home has an add button per bucket panel, and the form doesn't need one.
 const showQuickAdd = computed(
@@ -24,6 +43,11 @@ const showQuickAdd = computed(
       <RouterLink to="/insights">Insights</RouterLink>
       <RouterLink to="/savings">Savings</RouterLink>
       <RouterLink to="/purchases">Purchases</RouterLink>
+      <RouterLink to="/receipts">
+        Receipts<span v-if="receipts.toReview" class="nav-count" aria-label="to review">{{
+          receipts.toReview
+        }}</span>
+      </RouterLink>
       <RouterLink to="/settings">Settings</RouterLink>
     </div>
   </nav>

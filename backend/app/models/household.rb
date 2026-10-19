@@ -4,6 +4,7 @@ class Household < ApplicationRecord
   INVITE_CODE_ALPHABET = ("A".."Z").to_a + ("2".."9").to_a - %w[O I]
 
   has_many :users, dependent: :restrict_with_error
+  has_many :receipts, dependent: :destroy # before the expenses they point to; removes their photos
   # Expenses go first: buckets and categories refuse to be destroyed while used.
   # delete_all skips the closed-month guard (expense_tags cascade in the DB).
   has_many :expenses, dependent: :delete_all

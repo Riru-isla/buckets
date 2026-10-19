@@ -21,12 +21,14 @@ module Api
 
       # POST /api/v1/expenses
       #   { bucket_id, category_id, description, amount, status (confirmed|expected),
-      #     spent_on, note, tags: [...], repeats_monthly }
+      #     spent_on, note, tags: [...], repeats_monthly, receipt_id }
+      # receipt_id: accepts that receipt (to review or failed) with this expense.
       # Always goes into the current open month; spent_on defaults to today.
       def create
         expense = ::Expenses::Create.call(
           household: current_household, user: current_user, attributes: expense_params,
-          repeats_monthly: ActiveModel::Type::Boolean.new.cast(params[:repeats_monthly])
+          repeats_monthly: ActiveModel::Type::Boolean.new.cast(params[:repeats_monthly]),
+          receipt: receipt_to_accept
         )
         render json: { expense: ExpenseSerializer.call(expense) }, status: :created
       end
@@ -66,6 +68,16 @@ module Api
       end
 
       private
+
+      # receipt_id: the receipt this expense comes from, accepted with it.
+      def receipt_to_accept
+        return if params[:receipt_id].blank?
+
+        receipt = current_household.receipts.find(params[:receipt_id])
+        raise ActiveRecord::RecordNotFound unless receipt.to_review? || receipt.failed?
+
+        receipt
+      end
 
       def expense_params
         permitted = params.permit(*EDITABLE)

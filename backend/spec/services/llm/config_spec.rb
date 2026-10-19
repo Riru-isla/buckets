@@ -15,6 +15,10 @@ RSpec.describe Llm::Config do
     expect(described_class.choices_for(:unknown).map(&:name)).to eq(%w[claude claude_haiku kimi local])
   end
 
+  it "has its own order for reading receipts" do
+    expect(described_class.providers_for(:receipt).map(&:name)).to eq(%w[local claude])
+  end
+
   it "returns nothing for unknown tasks and providers" do
     expect(described_class.providers_for(:unknown)).to eq([])
     expect(described_class.provider("nope")).to be_nil

@@ -109,6 +109,18 @@ RSpec.describe Llm::Providers::OpenaiCompatible do
     expect(sent_body).not_to have_key("reasoning_effort")
   end
 
+  it "sends images as data URLs next to the text" do
+    stub_request(:post, endpoint).to_return(completion({ role: "assistant", content: "ok" }))
+
+    provider.chat(system: "s", messages: [ { role: :user, text: "Read it", images: [ { media_type: "image/jpeg", data: "QUJD" } ] } ])
+
+    expect(sent_body["messages"].last).to eq(
+      "role" => "user",
+      "content" => [ { "type" => "text", "text" => "Read it" },
+                     { "type" => "image_url", "image_url" => { "url" => "data:image/jpeg;base64,QUJD" } } ]
+    )
+  end
+
   it "maps finish reasons" do
     { "length" => :max_tokens, "content_filter" => :refusal, nil => :end }.each do |reason, stop|
       stub_request(:post, endpoint).to_return(completion({ role: "assistant", content: "x" }, finish_reason: reason))

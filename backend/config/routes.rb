@@ -39,6 +39,13 @@ Rails.application.routes.draw do
       resource :insights, only: :show
       get "assistant/providers" => "assistant#providers"
       post "assistant/chat" => "assistant#chat"
+      resources :receipts, only: %i[index show create] do
+        member do
+          get :photo
+          post :read
+          post :reject
+        end
+      end
       resources :purchases, except: %i[new edit] do
         post :payments, on: :member, action: :pay
         get :simulation, on: :member

@@ -86,6 +86,17 @@ RSpec.describe Llm::Providers::Anthropic do
     expect(body["tool_choice"]).to eq("type" => "none")
   end
 
+  it "sends images before the text" do
+    stub_request(:post, endpoint).to_return(reply([ { type: "text", text: "ok" } ]))
+
+    provider.chat(system: "s", messages: [ { role: :user, text: "Read it", images: [ { media_type: "image/jpeg", data: "QUJD" } ] } ])
+
+    expect(sent_body["messages"].sole["content"]).to eq([
+      { "type" => "image", "source" => { "type" => "base64", "media_type" => "image/jpeg", "data" => "QUJD" } },
+      { "type" => "text", "text" => "Read it" }
+    ])
+  end
+
   it "reports refusals and cut-off answers" do
     stub_request(:post, endpoint).to_return(reply([], stop_reason: "refusal"))
     expect(provider.chat(system: "s", messages: [ { role: :user, text: "x" } ]).stop).to eq(:refusal)
