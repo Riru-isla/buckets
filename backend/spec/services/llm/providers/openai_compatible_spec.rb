@@ -95,6 +95,20 @@ RSpec.describe Llm::Providers::OpenaiCompatible do
     expect(sent_body["messages"][2]).to eq("role" => "assistant", "tool_calls" => native)
   end
 
+  it "sends reasoning_effort only when set" do
+    thinking = described_class.new(name: "local", base_url: "https://kimi.example.test/v1", model: "qwen",
+                                   reasoning_effort: "none")
+    stub_request(:post, endpoint).to_return(completion({ role: "assistant", content: "x" }))
+
+    thinking.chat(system: "s", messages: [ { role: :user, text: "x" } ])
+    expect(sent_body).to include("reasoning_effort" => "none")
+
+    WebMock.reset_executed_requests!
+    described_class.new(name: "local", base_url: "https://kimi.example.test/v1", model: "qwen", reasoning_effort: "")
+                   .chat(system: "s", messages: [ { role: :user, text: "x" } ])
+    expect(sent_body).not_to have_key("reasoning_effort")
+  end
+
   it "maps finish reasons" do
     { "length" => :max_tokens, "content_filter" => :refusal, nil => :end }.each do |reason, stop|
       stub_request(:post, endpoint).to_return(completion({ role: "assistant", content: "x" }, finish_reason: reason))

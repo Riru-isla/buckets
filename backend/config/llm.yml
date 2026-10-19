@@ -63,6 +63,9 @@ default: &default
       base_url: <%= ENV.fetch("OLLAMA_URL", "http://localhost:11434") %>/v1
       model: <%= model %>
       requires_key: false
+      # Thinking models (e.g. Qwen 3.5): LOCAL_REASONING_EFFORT=none is far faster but,
+      # in our tests, much less accurate. Unset keeps the model's default (thinking).
+      reasoning_effort: <%= ENV["LOCAL_REASONING_EFFORT"] %>
 <% end %>
   tasks:
     chat:

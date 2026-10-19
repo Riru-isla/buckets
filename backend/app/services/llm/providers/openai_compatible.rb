@@ -12,11 +12,14 @@ module Llm
 
       attr_reader :name, :model
 
-      def initialize(name:, base_url:, model:, api_key: nil, **)
+      # reasoning_effort: for models that think before answering ("none" switches
+      # it off: much faster for simple look-ups); left out when not set.
+      def initialize(name:, base_url:, model:, api_key: nil, reasoning_effort: nil, **)
         @name = name
         @base_url = base_url.chomp("/")
         @model = model
         @api_key = api_key
+        @reasoning_effort = reasoning_effort.presence
       end
 
       def chat(system:, messages:, tools: [], allow_tools: true)
@@ -24,6 +27,7 @@ module Llm
           model: @model, max_tokens: MAX_TOKENS,
           messages: [ { role: "system", content: system } ] + messages.flat_map { native_messages(it) }
         }
+        body[:reasoning_effort] = @reasoning_effort if @reasoning_effort
         if tools.any?
           body[:tools] = tools.map do |tool|
             { type: "function", function: { name: tool[:name], description: tool[:description], parameters: tool[:input_schema] } }
