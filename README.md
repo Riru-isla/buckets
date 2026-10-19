@@ -116,17 +116,19 @@ metadata (provider, model, latency, tokens, error) is logged in `llm_calls`, nev
 
 Providers live in `backend/config/llm.yml`; add one there (Anthropic or any OpenAI-compatible API) without code changes.
 
-**Local model with Ollama.** Ollama gives models a 4096-token context by default, which the prompt, tool definitions and
-a couple of tool results overflow (Ollama then silently drops the start of the conversation). Create a variant with a
-bigger context and point `LOCAL_MODEL` at it:
+**Local model with Ollama.** Tested on a 16 GB Mac: `qwen3.5:9b` (about 7.7 GB loaded) answers most questions
+well, offers next steps and checks its work when challenged; it thinks before answering (10–30 s per round trip) and
+pushes a 16 GB Mac into swap. Ollama's default context is 4096 tokens, which the prompt, tool definitions and a couple of
+tool results overflow (Ollama then silently drops the start of the conversation), so create a variant with more:
 
 ```sh
-printf 'FROM qwen2.5:7b-instruct\nPARAMETER num_ctx 16384\nPARAMETER temperature 0.2\n' > /tmp/Modelfile
-ollama create buckets-qwen7b -f /tmp/Modelfile   # same weights, no extra disk; remove with: ollama rm buckets-qwen7b
+printf 'FROM qwen3.5:9b\nPARAMETER num_ctx 16384\n' > /tmp/Modelfile
+ollama create buckets-qwen35-9b -f /tmp/Modelfile   # same weights, no extra disk
 ```
 
-Then in `backend/.env`: `LLM_CHAT_PROVIDERS=local` and `LOCAL_MODEL=buckets-qwen7b`. A 7B model handles simple questions
-(5–25 s on Apple silicon) but is noticeably less reliable than the cloud models.
+Then in `backend/.env`: `LOCAL_MODELS=buckets-qwen35-9b` (and `local` in `LLM_CHAT_PROVIDERS`). Its thinking comes
+back separately from the answer; `LOCAL_REASONING_EFFORT=none` turns it off, ~15× faster but in our tests it then
+skipped look-ups and invented numbers.
 
 **Reviewing answers.** With `LLM_TRANSCRIPTS=1` (development only), each question is appended to
 `backend/log/llm_transcripts.log` as one JSON line: the conversation, every tool call with its input and result, and the
