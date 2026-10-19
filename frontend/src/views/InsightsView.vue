@@ -51,6 +51,11 @@ const categoryScale = computed(() =>
   ),
 )
 
+// Spending more is 'up' (red), spending less is 'down' (green).
+function direction(change) {
+  return compareAmounts(change, '0') > 0 ? 'up' : 'down'
+}
+
 function share(amount, total) {
   return percentage(amount, total)
 }
@@ -177,12 +182,9 @@ function share(amount, total) {
           <article v-for="change in report.changes" :key="change.category_id" class="change">
             <h3>
               {{ change.name }}
-              <span
-                class="change-amount"
-                :class="compareAmounts(change.change, '0') > 0 ? 'up' : 'down'"
-              >
+              <span class="change-amount" :class="direction(change.change)">
                 <span aria-hidden="true"
-                  >{{ compareAmounts(change.change, '0') > 0 ? '▲' : '▼' }}&nbsp;</span
+                  >{{ direction(change.change) === 'up' ? '▲' : '▼' }}&nbsp;</span
                 >
                 <MoneyText :amount="change.change" signed />
               </span>
@@ -193,7 +195,9 @@ function share(amount, total) {
                   >{{ expense.description }}
                   <span class="muted">· {{ KINDS[expense.kind] }}</span></span
                 >
-                <MoneyText :amount="expense.change" signed />
+                <span class="change-amount" :class="direction(expense.change)">
+                  <MoneyText :amount="expense.change" signed />
+                </span>
               </li>
             </ul>
           </article>

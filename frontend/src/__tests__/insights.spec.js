@@ -286,9 +286,11 @@ describe('InsightsView', () => {
     expect(text(changes[0].get('h3'))).toBe('Hobbies ▲ +76,25 €')
     expect(changes[0].get('.change-amount').classes()).toContain('up')
     expect(parts(changes[0], 'li > *')).toEqual(['Games Workshop · new', '+57,50 €'])
+    expect(changes[0].get('li .change-amount').classes()).toContain('up')
     expect(text(changes[1].get('h3'))).toBe('Utilities ▼ -153,54 €')
     expect(changes[1].get('.change-amount').classes()).toContain('down')
     expect(text(changes[1].get('li'))).toContain('not paid yet')
+    expect(changes[1].get('li .change-amount').classes()).toContain('down')
   })
 
   it('says when nothing changed enough to show', async () => {

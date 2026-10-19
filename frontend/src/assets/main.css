@@ -1254,6 +1254,10 @@ input[type='checkbox'] {
 .change-amount.down {
   color: var(--success);
 }
+/* Here less spending is good news: the colour comes from the direction, not the sign. */
+.change-amount .money.negative {
+  color: inherit;
+}
 .change-list {
   list-style: none;
   margin: 0;
