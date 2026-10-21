@@ -1739,3 +1739,9 @@ button.link.muted-link {
   font-size: 0.75rem;
   text-align: center;
 }
+.receipt-history summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+  margin: 8px 0 12px;
+}

@@ -11,6 +11,8 @@ class Expense < ApplicationRecord
   belongs_to :recurring_expense, optional: true
   belongs_to :created_by, class_name: "User", optional: true
   belongs_to :purchase, optional: true
+  # The receipt photo it came from, deleted with it.
+  has_one :receipt, dependent: :destroy
 
   enum :status, { expected: 0, confirmed: 1 }, validate: true
 

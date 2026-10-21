@@ -103,7 +103,9 @@ Auth is JWT-based so web and a future iOS app share it:
 | POST | `/api/v1/receipts` | ✓ | multipart `photo` (image, ≤ 15 MB) → `202`; an AI model reads it in the background (task `receipt`) |
 | GET | `/api/v1/receipts/:id(/photo)` | ✓ | one receipt; `/photo` serves the image (only with the login) |
 | POST | `/api/v1/receipts/:id/read` | ✓ | read again (to review or failed), optional `provider` to use another model → `202` |
-| POST | `/api/v1/receipts/:id/reject` | ✓ | discards the proposal; accepting is `POST /api/v1/expenses` with `receipt_id` |
+| POST | `/api/v1/receipts/:id/reject` | ✓ | discards the proposal; deleted with its photo after 7 days (`deleted_on`), daily job; accepting is `POST /api/v1/expenses` with `receipt_id` |
+| POST | `/api/v1/receipts/:id/restore` | ✓ | undoes a rejection (back to review) |
+| DELETE | `/api/v1/receipts/:id` | ✓ | deletes a rejected receipt and its photo now; accepted receipts are deleted with their expense |
 | GET | `/api/v1/assistant/providers` | ✓ | `{ providers: [{ name, model }] }`: the AI providers that can be picked: the fallback order first, then other configured ones |
 | POST | `/api/v1/assistant/chat` | ✓ | `messages: [{role: user\|assistant, content}]` (1–20, alternating, ending with the question), optional `provider` asked first (others stay as fallbacks; `422 invalid_provider` if unknown) → `{ reply: { text, provider, model, action } }` (`action`: null, or `{ type: "prefill", form, path, values }` for the app to open that form filled in; the user always saves); 20 questions/minute per user; `503 ai_not_configured\|ai_unavailable` |
 

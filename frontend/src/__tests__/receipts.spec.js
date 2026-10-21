@@ -8,7 +8,7 @@ import ReceiptsView from '@/views/ReceiptsView.vue'
 import { testingPinia } from './helpers'
 
 vi.mock('@/api/client', () => ({
-  api: { get: vi.fn(), post: vi.fn(), upload: vi.fn(), blob: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), delete: vi.fn(), upload: vi.fn(), blob: vi.fn() },
 }))
 
 const receipt = (overrides = {}) => ({
@@ -38,6 +38,30 @@ describe('receipts store', () => {
     expect(api.get).toHaveBeenCalledWith('/receipts')
     expect(receipts.toReview).toBe(1)
     expect(receipts.reading).toBe(true)
+  })
+
+  it('separates what needs attention from the history', () => {
+    const receipts = useReceiptsStore()
+    receipts.list = ['reading', 'to_review', 'failed', 'accepted', 'rejected'].map((status, id) =>
+      receipt({ id, status }),
+    )
+    expect(receipts.open.map((r) => r.status)).toEqual(['reading', 'to_review', 'failed'])
+    expect(receipts.history.map((r) => r.status)).toEqual(['accepted', 'rejected'])
+  })
+
+  it('undoes a rejection, or deletes a rejected receipt for good', async () => {
+    const receipts = useReceiptsStore()
+    receipts.list = [receipt({ status: 'rejected' }), receipt({ id: 2, status: 'rejected' })]
+
+    api.post.mockResolvedValue({ receipt: receipt() })
+    await receipts.restore(1)
+    expect(api.post).toHaveBeenCalledWith('/receipts/1/restore')
+    expect(receipts.list[0].status).toBe('to_review')
+
+    api.delete.mockResolvedValue(null)
+    await receipts.remove(2)
+    expect(api.delete).toHaveBeenCalledWith('/receipts/2')
+    expect(receipts.list.map((r) => r.id)).toEqual([1])
   })
 
   it('fetches one receipt', async () => {
@@ -136,7 +160,10 @@ describe('ReceiptsView', () => {
       receipt({ id: 3, status: 'accepted', proposal: { description: 'Bar', amount: '3.50' } }),
     ])
     expect(receipts.load).toHaveBeenCalled()
-    const [toReview, reading, accepted] = wrapper.findAll('.receipt')
+    const [toReview, reading] = wrapper.findAll(
+      '.receipt-list:not(details .receipt-list) > .receipt',
+    )
+    const accepted = wrapper.get('details .receipt')
 
     expect(toReview.get('.receipt-status').text()).toBe('To review · 19 Oct')
     expect(toReview.get('.receipt-proposal').text().replace(/\s+/g, ' ')).toBe(
@@ -148,6 +175,28 @@ describe('ReceiptsView', () => {
     expect(reading.find('.receipt-actions').exists()).toBe(false)
     expect(accepted.get('.receipt-proposal').text()).not.toContain('Oct')
     expect(accepted.find('.receipt-actions').exists()).toBe(false)
+  })
+
+  it('keeps added and rejected receipts in a folded history, rejected ones undoable', async () => {
+    const { wrapper, receipts } = await mountView([
+      receipt({ id: 1, status: 'accepted' }),
+      receipt({ id: 2, status: 'rejected', deleted_on: '2026-10-28' }),
+    ])
+    expect(wrapper.text()).toContain('Nothing to review.')
+    const history = wrapper.get('details.receipt-history')
+    expect(history.get('summary').text()).toBe('History (2)')
+    const [accepted, rejected] = history.findAll('.receipt')
+
+    expect(accepted.find('.receipt-actions').exists()).toBe(false)
+    expect(rejected.text()).toContain('Deleted for good on 28 Oct.')
+
+    await button(rejected, 'Undo').trigger('click')
+    expect(receipts.restore).toHaveBeenCalledWith(2)
+
+    await rejected.get('.confirm-button button').trigger('click')
+    expect(rejected.text()).toContain('Delete this receipt and its photo for good?')
+    await rejected.get('.confirm-prompt button').trigger('click')
+    expect(receipts.remove).toHaveBeenCalledWith(2)
   })
 
   it('offers to read again or add by hand when reading failed', async () => {

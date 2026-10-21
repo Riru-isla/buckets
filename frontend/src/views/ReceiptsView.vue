@@ -82,54 +82,106 @@ async function upload(event) {
       No receipts yet.
     </p>
 
-    <ul v-else class="receipt-list">
-      <li
-        v-for="receipt in receipts.list"
-        :key="receipt.id"
-        class="card receipt"
-        :class="receipt.status"
-      >
-        <ReceiptPhoto :id="receipt.id" />
-        <div class="receipt-body">
-          <p class="receipt-status">
-            {{ STATUSES[receipt.status] }}
-            <span class="muted small-text">· {{ shortDate(receipt.created_at.slice(0, 10)) }}</span>
-          </p>
-          <p v-if="receipt.proposal" class="receipt-proposal">
-            <strong>{{ receipt.proposal.description }}</strong>
-            · <MoneyText :amount="receipt.proposal.amount" />
-            <template v-if="receipt.proposal.spent_on">
-              · {{ shortDate(receipt.proposal.spent_on) }}</template
-            >
-          </p>
-          <p v-if="receipt.status === 'failed'" class="muted small-text">{{ receipt.error }}</p>
-          <p v-if="receipt.model" class="muted small-text">Read by {{ receipt.model }}</p>
+    <template v-else>
+      <ul v-if="receipts.open.length" class="receipt-list">
+        <li
+          v-for="receipt in receipts.open"
+          :key="receipt.id"
+          class="card receipt"
+          :class="receipt.status"
+        >
+          <ReceiptPhoto :id="receipt.id" />
+          <div class="receipt-body">
+            <p class="receipt-status">
+              {{ STATUSES[receipt.status] }}
+              <span class="muted small-text"
+                >· {{ shortDate(receipt.created_at.slice(0, 10)) }}</span
+              >
+            </p>
+            <p v-if="receipt.proposal" class="receipt-proposal">
+              <strong>{{ receipt.proposal.description }}</strong>
+              · <MoneyText :amount="receipt.proposal.amount" />
+              <template v-if="receipt.proposal.spent_on">
+                · {{ shortDate(receipt.proposal.spent_on) }}</template
+              >
+            </p>
+            <p v-if="receipt.status === 'failed'" class="muted small-text">{{ receipt.error }}</p>
+            <p v-if="receipt.model" class="muted small-text">Read by {{ receipt.model }}</p>
 
-          <div v-if="['to_review', 'failed'].includes(receipt.status)" class="receipt-actions">
-            <RouterLink
-              class="button-link primary small"
-              :to="`/expenses/new?receipt=${receipt.id}`"
-            >
-              {{ receipt.status === 'to_review' ? 'Review' : 'Add by hand' }}
-            </RouterLink>
-            <button
-              v-if="receipt.status === 'failed'"
-              type="button"
-              class="secondary small"
-              :disabled="action.busy.value"
-              @click="action.run(() => receipts.readAgain(receipt.id))"
-            >
-              Try again
-            </button>
-            <ConfirmButton
-              label="Reject"
-              prompt="Reject this receipt? No expense is added."
-              confirm-label="Reject"
-              @confirm="action.run(() => receipts.reject(receipt.id))"
-            />
+            <div v-if="receipt.status !== 'reading'" class="receipt-actions">
+              <RouterLink
+                class="button-link primary small"
+                :to="`/expenses/new?receipt=${receipt.id}`"
+              >
+                {{ receipt.status === 'to_review' ? 'Review' : 'Add by hand' }}
+              </RouterLink>
+              <button
+                v-if="receipt.status === 'failed'"
+                type="button"
+                class="secondary small"
+                :disabled="action.busy.value"
+                @click="action.run(() => receipts.readAgain(receipt.id))"
+              >
+                Try again
+              </button>
+              <ConfirmButton
+                label="Reject"
+                prompt="Reject this receipt? No expense is added."
+                confirm-label="Reject"
+                @confirm="action.run(() => receipts.reject(receipt.id))"
+              />
+            </div>
           </div>
-        </div>
-      </li>
-    </ul>
+        </li>
+      </ul>
+      <p v-else class="muted">Nothing to review.</p>
+
+      <details v-if="receipts.history.length" class="receipt-history">
+        <summary>History ({{ receipts.history.length }})</summary>
+        <ul class="receipt-list">
+          <li
+            v-for="receipt in receipts.history"
+            :key="receipt.id"
+            class="card receipt"
+            :class="receipt.status"
+          >
+            <ReceiptPhoto :id="receipt.id" />
+            <div class="receipt-body">
+              <p class="receipt-status">
+                {{ STATUSES[receipt.status] }}
+                <span class="muted small-text"
+                  >· {{ shortDate(receipt.created_at.slice(0, 10)) }}</span
+                >
+              </p>
+              <p v-if="receipt.proposal" class="receipt-proposal">
+                <strong>{{ receipt.proposal.description }}</strong>
+                · <MoneyText :amount="receipt.proposal.amount" />
+              </p>
+              <template v-if="receipt.status === 'rejected'">
+                <p class="muted small-text">
+                  Deleted for good on {{ shortDate(receipt.deleted_on) }}.
+                </p>
+                <div class="receipt-actions">
+                  <button
+                    type="button"
+                    class="secondary small"
+                    :disabled="action.busy.value"
+                    @click="action.run(() => receipts.restore(receipt.id))"
+                  >
+                    Undo
+                  </button>
+                  <ConfirmButton
+                    label="Delete now"
+                    prompt="Delete this receipt and its photo for good?"
+                    confirm-label="Delete"
+                    @confirm="action.run(() => receipts.remove(receipt.id))"
+                  />
+                </div>
+              </template>
+            </div>
+          </li>
+        </ul>
+      </details>
+    </template>
   </main>
 </template>

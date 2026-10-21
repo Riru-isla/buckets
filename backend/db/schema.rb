@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_19_224630) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_21_134424) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -235,6 +235,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_19_224630) do
     t.bigint "expense_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "rejected_at"
     t.index ["created_by_id"], name: "index_receipts_on_created_by_id"
     t.index ["expense_id"], name: "index_receipts_on_expense_id"
     t.index ["household_id", "status"], name: "index_receipts_on_household_id_and_status"

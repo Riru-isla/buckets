@@ -52,15 +52,35 @@ module Api
         render json: { receipt: ReceiptSerializer.call(receipt) }, status: :accepted
       end
 
-      # POST /api/v1/receipts/:id/reject -> discards the proposal (the photo stays in the history)
+      # POST /api/v1/receipts/:id/reject -> discards the proposal; deleted for good
+      # after Receipt::REJECTED_KEPT_FOR (deleted_on), undoable until then
       def reject
         receipt = find_receipt
         unless receipt.to_review? || receipt.failed?
           return render_error(:unprocessable_content, "not_rejectable", "Only receipts to review or that failed can be rejected")
         end
 
-        receipt.update!(status: :rejected)
+        receipt.reject!
         render json: { receipt: ReceiptSerializer.call(receipt) }
+      end
+
+      # POST /api/v1/receipts/:id/restore -> undoes a rejection (back to review)
+      def restore
+        receipt = find_receipt
+        return render_error(:unprocessable_content, "not_rejected", "Only rejected receipts can be restored") unless receipt.rejected?
+
+        receipt.restore!
+        render json: { receipt: ReceiptSerializer.call(receipt) }
+      end
+
+      # DELETE /api/v1/receipts/:id -> deletes a rejected receipt and its photo now
+      # (accepted ones go with their expense)
+      def destroy
+        receipt = find_receipt
+        return render_error(:unprocessable_content, "not_rejected", "Only rejected receipts can be deleted") unless receipt.rejected?
+
+        receipt.destroy!
+        head :no_content
       end
 
       private

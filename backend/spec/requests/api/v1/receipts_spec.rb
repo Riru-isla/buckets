@@ -90,13 +90,39 @@ RSpec.describe "/api/v1/receipts" do
     expect(response).to have_http_status(:too_many_requests)
   end
 
-  it "rejects a receipt's proposal" do
+  it "rejects a receipt's proposal, telling when it will be deleted" do
     receipt = create(:receipt, :to_review, household: household)
-    post "/api/v1/receipts/#{receipt.id}/reject", headers: headers
-    expect(json.dig("receipt", "status")).to eq("rejected")
+    headers # signed in now: a token made at the travelled-to time would be expired afterwards
+    travel_to(1.day.ago.change(hour: 9)) { post "/api/v1/receipts/#{receipt.id}/reject", headers: headers }
+    deleted_on = (1.day.ago.to_date + 7).iso8601
+    expect(json["receipt"]).to include("status" => "rejected", "deleted_on" => deleted_on)
 
     post "/api/v1/receipts/#{receipt.id}/reject", headers: headers
     expect(json.dig("error", "code")).to eq("not_rejectable")
+  end
+
+  it "undoes a rejection" do
+    receipt = create(:receipt, :to_review, household: household).tap(&:reject!)
+
+    post "/api/v1/receipts/#{receipt.id}/restore", headers: headers
+    expect(json["receipt"]).to include("status" => "to_review", "deleted_on" => nil)
+
+    post "/api/v1/receipts/#{receipt.id}/restore", headers: headers
+    expect(json.dig("error", "code")).to eq("not_rejected")
+  end
+
+  it "deletes rejected receipts with their photo, and only those" do
+    receipt = create(:receipt, :to_review, household: household)
+    delete "/api/v1/receipts/#{receipt.id}", headers: headers
+    expect(json.dig("error", "code")).to eq("not_rejected")
+
+    receipt.reject!
+    delete "/api/v1/receipts/#{receipt.id}", headers: headers
+    expect(response).to have_http_status(:no_content)
+    expect(Receipt.exists?(receipt.id)).to be(false)
+
+    delete "/api/v1/receipts/#{create(:receipt, status: :rejected).id}", headers: headers
+    expect(response).to have_http_status(:not_found)
   end
 
   it "accepts a receipt by creating its expense" do
@@ -113,5 +139,9 @@ RSpec.describe "/api/v1/receipts" do
     post "/api/v1/expenses", params: expense.merge(receipt_id: receipt.id), headers: headers, as: :json
     expect(response).to have_http_status(:not_found)
     expect(household.expenses.count).to eq(1)
+
+    delete "/api/v1/expenses/#{receipt.expense_id}", headers: headers
+    expect(response).to have_http_status(:no_content)
+    expect(Receipt.exists?(receipt.id)).to be(false)
   end
 end
