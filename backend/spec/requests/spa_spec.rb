@@ -1,9 +1,12 @@
 require "rails_helper"
 
 RSpec.describe "The built web app" do
-  let(:page) { Rails.public_path.join("app.html") }
+  # Its own folder: the real public/app.html is production's built app.
+  let(:public_dir) { Pathname(Dir.mktmpdir) }
+  let(:page) { public_dir.join("app.html") }
 
-  after { FileUtils.rm_f(page) }
+  before { allow(Rails).to receive(:public_path).and_return(public_dir) }
+  after { FileUtils.rm_rf(public_dir) }
 
   it "serves the app's page for its screens, never cached" do
     File.write(page, "<html>Buckets</html>")

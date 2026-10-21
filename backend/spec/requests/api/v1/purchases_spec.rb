@@ -10,7 +10,8 @@ RSpec.describe "/api/v1/purchases" do
   def create_iphone(**overrides)
     Purchases::Create.call(
       household: household, user: user,
-      attributes: { name: "iPhone", category_id: shopping.id, total_amount: "1300.00",
+      # A fixed start: the upfront payment is dated with it, and tests compare dates.
+      attributes: { name: "iPhone", category_id: shopping.id, total_amount: "1300.00", started_on: Date.new(2026, 10, 5),
                     monthly_amount: "200.00", bucket_id: bucket.id }.merge(overrides),
       upfront: { amount: "300.00", source: "before_tracking" }
     )
