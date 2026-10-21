@@ -38,6 +38,9 @@ describe('receipts store', () => {
     expect(api.get).toHaveBeenCalledWith('/receipts')
     expect(receipts.toReview).toBe(1)
     expect(receipts.reading).toBe(true)
+
+    receipts.list = [receipt({ status: 'reading', stuck: true })]
+    expect(receipts.reading).toBe(false)
   })
 
   it('separates what needs attention from the history', () => {
@@ -199,6 +202,14 @@ describe('ReceiptsView', () => {
     expect(receipts.remove).toHaveBeenCalledWith(2)
   })
 
+  it('still shows a rejected receipt without a deletion date', async () => {
+    const { wrapper } = await mountView([receipt({ status: 'rejected', deleted_on: null })])
+    const rejected = wrapper.get('details .receipt')
+    expect(rejected.text()).toContain('Rejected')
+    expect(rejected.text()).not.toContain('Deleted for good')
+    expect(button(rejected, 'Undo')).toBeDefined()
+  })
+
   it('offers to read again or add by hand when reading failed', async () => {
     const { wrapper, receipts } = await mountView([
       receipt({ status: 'failed', proposal: null, error: "Couldn't read it: blurry" }),
@@ -209,6 +220,19 @@ describe('ReceiptsView', () => {
 
     await button(card, 'Try again').trigger('click')
     expect(receipts.readAgain).toHaveBeenCalledWith(1)
+  })
+
+  it('offers to read again or reject a receipt stuck reading', async () => {
+    const { wrapper, receipts } = await mountView([
+      receipt({ status: 'reading', stuck: true, proposal: null, model: null }),
+    ])
+    const card = wrapper.get('.receipt')
+    expect(card.text()).toContain('This is taking longer than usual')
+    expect(card.findComponent(RouterLinkStub).exists()).toBe(false)
+
+    await button(card, 'Try again').trigger('click')
+    expect(receipts.readAgain).toHaveBeenCalledWith(1)
+    expect(card.find('.confirm-button').exists()).toBe(true)
   })
 
   it('rejects a receipt after confirming', async () => {

@@ -93,12 +93,20 @@ RSpec.describe Receipts::Read do
   it "fails when no model can read it, and when the photo can't be processed" do
     use_providers
     described_class.call(receipt)
-    expect(receipt.reload).to have_attributes(status: "failed", error: /No AI provider is configured for receipt/, provider: nil)
+    expect(receipt.reload).to have_attributes(status: "failed", provider: nil,
+                                              error: "No AI model could read it right now. Try again in a moment.")
 
     use_providers(FakeLlmProvider.new(propose("description" => "x", "amount" => 1)))
     allow(ImageProcessing::MiniMagick).to receive(:source).and_raise(MiniMagick::Error, "not an image")
     described_class.call(receipt)
     expect(receipt.reload).to have_attributes(status: "failed", error: "not an image")
+  end
+
+  it "says to try again when every model is down, keeping the details out of it" do
+    use_providers(FakeLlmProvider.new(Llm::ProviderUnavailable.new("local: Net::ReadTimeout"), name: "local"))
+    described_class.call(receipt)
+    expect(receipt.reload).to have_attributes(status: "failed", error: "No AI model could read it right now. Try again in a moment.")
+    expect(LlmCall.sole.error).to eq("local: Net::ReadTimeout")
   end
 
   it "asks a chosen model first" do

@@ -108,15 +108,19 @@ async function upload(event) {
             <p v-if="receipt.status === 'failed'" class="muted small-text">{{ receipt.error }}</p>
             <p v-if="receipt.model" class="muted small-text">Read by {{ receipt.model }}</p>
 
-            <div v-if="receipt.status !== 'reading'" class="receipt-actions">
+            <p v-if="receipt.stuck" class="muted small-text">
+              This is taking longer than usual: the reading may have stopped.
+            </p>
+            <div v-if="receipt.status !== 'reading' || receipt.stuck" class="receipt-actions">
               <RouterLink
+                v-if="receipt.status !== 'reading'"
                 class="button-link primary small"
                 :to="`/expenses/new?receipt=${receipt.id}`"
               >
                 {{ receipt.status === 'to_review' ? 'Review' : 'Add by hand' }}
               </RouterLink>
               <button
-                v-if="receipt.status === 'failed'"
+                v-if="receipt.status === 'failed' || receipt.stuck"
                 type="button"
                 class="secondary small"
                 :disabled="action.busy.value"
@@ -158,7 +162,7 @@ async function upload(event) {
                 · <MoneyText :amount="receipt.proposal.amount" />
               </p>
               <template v-if="receipt.status === 'rejected'">
-                <p class="muted small-text">
+                <p v-if="receipt.deleted_on" class="muted small-text">
                   Deleted for good on {{ shortDate(receipt.deleted_on) }}.
                 </p>
                 <div class="receipt-actions">

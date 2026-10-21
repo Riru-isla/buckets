@@ -66,6 +66,9 @@ default: &default
       # Thinking models (e.g. Qwen 3.5): LOCAL_REASONING_EFFORT=none is far faster but,
       # in our tests, much less accurate. Unset keeps the model's default (thinking).
       reasoning_effort: <%= ENV["LOCAL_REASONING_EFFORT"] %>
+      # Seconds to wait for an answer: a thinking model reading a photo can take minutes,
+      # and Ollama answers one request at a time.
+      timeout: <%= ENV.fetch("LOCAL_TIMEOUT", 300) %>
 <% end %>
   tasks:
     chat:

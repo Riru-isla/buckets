@@ -51,6 +51,20 @@ RSpec.describe Receipt do
     end
   end
 
+  it "is stuck when still reading after 5 minutes, and can then be acted on" do
+    reading = create(:receipt)
+    expect(reading).not_to be_stuck
+    expect(reading).not_to be_actionable
+
+    travel 6.minutes do
+      expect(reading).to be_stuck
+      expect(reading).to be_actionable
+      expect(create(:receipt, :to_review, household: reading.household)).not_to be_stuck
+    end
+    expect(build(:receipt, :to_review)).to be_actionable
+    expect(build(:receipt, status: :accepted)).not_to be_actionable
+  end
+
   it "is deleted with the expense it became" do
     receipt = create(:receipt, :to_review)
     expense = create(:expense, household: receipt.household)

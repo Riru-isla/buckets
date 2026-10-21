@@ -7,19 +7,20 @@ module Llm
     # HTTP, so adding one is just a base URL, a key and a model name.
     class OpenaiCompatible
       MAX_TOKENS = 8_000
-      TIMEOUT = 120
+      TIMEOUT = 120 # seconds; local models reading photos may need more (timeout:)
       NETWORK_ERRORS = [ SocketError, Timeout::Error, IOError, SystemCallError, OpenSSL::SSL::SSLError ].freeze
 
       attr_reader :name, :model
 
       # reasoning_effort: for models that think before answering ("none" switches
       # it off: much faster for simple look-ups); left out when not set.
-      def initialize(name:, base_url:, model:, api_key: nil, reasoning_effort: nil, **)
+      def initialize(name:, base_url:, model:, api_key: nil, reasoning_effort: nil, timeout: nil, **)
         @name = name
         @base_url = base_url.chomp("/")
         @model = model
         @api_key = api_key
         @reasoning_effort = reasoning_effort.presence
+        @timeout = timeout.presence&.to_i || TIMEOUT
       end
 
       def chat(system:, messages:, tools: [], allow_tools: true)
@@ -70,7 +71,7 @@ module Llm
         request.body = body.to_json
 
         response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
-                                                       open_timeout: 10, read_timeout: TIMEOUT) { it.request(request) }
+                                                       open_timeout: 10, read_timeout: @timeout) { it.request(request) }
         case response.code.to_i
         when 200..299 then JSON.parse(response.body)
         when 400, 422 then raise RequestRejected, "#{name}: HTTP #{response.code} #{response.body.to_s[0, 200]}"

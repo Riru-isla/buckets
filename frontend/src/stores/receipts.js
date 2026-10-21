@@ -14,8 +14,8 @@ export const useReceiptsStore = defineStore('receipts', {
     open: (state) => state.list.filter((r) => !HISTORY.includes(r.status)),
     // Added or rejected.
     history: (state) => state.list.filter((r) => HISTORY.includes(r.status)),
-    // Some are still being read: worth checking again soon.
-    reading: (state) => state.list.some((r) => r.status === 'reading'),
+    // Some are still being read (and not stuck): worth checking again soon.
+    reading: (state) => state.list.some((r) => r.status === 'reading' && !r.stuck),
   },
 
   actions: {

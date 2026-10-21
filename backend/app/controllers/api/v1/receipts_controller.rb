@@ -35,11 +35,11 @@ module Api
       end
 
       # POST /api/v1/receipts/:id/read { provider (optional) } -> 202, read again
-      # e.g. with another model when the first reading was wrong.
+      # e.g. with another model when the first reading was wrong, or when stuck.
       def read
         receipt = find_receipt
-        unless receipt.to_review? || receipt.failed?
-          return render_error(:unprocessable_content, "not_readable", "Only receipts to review or that failed can be read again")
+        unless receipt.actionable?
+          return render_error(:unprocessable_content, "not_readable", "This receipt is being read or is already done")
         end
 
         provider = params[:provider].presence&.to_s
@@ -47,7 +47,8 @@ module Api
           return render_error(:unprocessable_content, "invalid_provider", "That AI model isn't available. Pick another one.")
         end
 
-        receipt.update!(status: :reading, error: nil)
+        # updated_at too: a stuck receipt is already "reading", and that's its clock.
+        receipt.update!(status: :reading, error: nil, updated_at: Time.current)
         ReadReceiptJob.perform_later(receipt, provider)
         render json: { receipt: ReceiptSerializer.call(receipt) }, status: :accepted
       end
@@ -56,8 +57,8 @@ module Api
       # after Receipt::REJECTED_KEPT_FOR (deleted_on), undoable until then
       def reject
         receipt = find_receipt
-        unless receipt.to_review? || receipt.failed?
-          return render_error(:unprocessable_content, "not_rejectable", "Only receipts to review or that failed can be rejected")
+        unless receipt.actionable?
+          return render_error(:unprocessable_content, "not_rejectable", "This receipt is being read or is already done")
         end
 
         receipt.reject!

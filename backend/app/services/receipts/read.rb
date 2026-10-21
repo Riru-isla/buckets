@@ -46,11 +46,18 @@ module Receipts
         proposal = propose(provider, image)
       end
       @receipt.update!(status: :to_review, proposal: proposal, provider: llm.name, model: llm.model, error: nil)
+    rescue Llm::AllProvidersFailed, Llm::NotConfigured
+      # The details (timeouts, credit...) are in llm_calls; the user needs what to do.
+      fail!("No AI model could read it right now. Try again in a moment.", llm)
     rescue Unreadable, Llm::Error, MiniMagick::Error => e
-      @receipt.update!(status: :failed, proposal: nil, provider: llm&.name, model: llm&.model, error: e.message.truncate(255))
+      fail!(e.message, llm)
     end
 
     private
+
+    def fail!(message, llm)
+      @receipt.update!(status: :failed, proposal: nil, provider: llm&.name, model: llm&.model, error: message.truncate(255))
+    end
 
     def propose(provider, image)
       messages = [ { role: :user, text: "Read this receipt and call propose_expense.", images: [ image ] } ]

@@ -3,6 +3,8 @@ module ReceiptSerializer
     {
       id: receipt.id,
       status: receipt.status,
+      # Reading for too long (lost or hanging): it can be read again or rejected.
+      stuck: receipt.stuck?,
       # Expense form values the model read (description, amount, spent_on, bucket_id...), or nil.
       proposal: receipt.proposal,
       provider: receipt.provider,

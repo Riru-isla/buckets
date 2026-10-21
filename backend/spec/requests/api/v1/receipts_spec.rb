@@ -81,6 +81,22 @@ RSpec.describe "/api/v1/receipts" do
     expect(enqueued_jobs.map { it["job_class"] }).not_to include("ReadReceiptJob")
   end
 
+  it "lets a receipt stuck reading be read again or rejected" do
+    receipt = create(:receipt, household: household)
+    post "/api/v1/receipts/#{receipt.id}/read", headers: headers, as: :json
+    expect(json.dig("error", "code")).to eq("not_readable")
+
+    travel 6.minutes do
+      headers = auth_headers(user)
+      get "/api/v1/receipts/#{receipt.id}", headers: headers
+      expect(json.dig("receipt", "stuck")).to be(true)
+
+      expect { post "/api/v1/receipts/#{receipt.id}/read", headers: headers, as: :json }
+        .to have_enqueued_job(ReadReceiptJob).with(receipt, nil)
+      expect(json["receipt"]).to include("status" => "reading", "stuck" => false)
+    end
+  end
+
   it "limits uploads and re-reads to 30 a minute per user" do
     receipt = create(:receipt, household: household, status: :accepted)
     30.times { post "/api/v1/receipts/#{receipt.id}/read", headers: headers, as: :json }

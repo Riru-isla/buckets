@@ -121,6 +121,16 @@ RSpec.describe Llm::Providers::OpenaiCompatible do
     )
   end
 
+  it "waits as long as configured for an answer" do
+    expect(Net::HTTP).to receive(:start).with("kimi.example.test", 443, hash_including(read_timeout: 300)).and_call_original
+    slow = described_class.new(name: "local", base_url: "https://kimi.example.test/v1", model: "qwen", timeout: "300")
+    stub_request(:post, endpoint).to_return(completion({ role: "assistant", content: "x" }))
+    slow.chat(system: "s", messages: [ { role: :user, text: "x" } ])
+
+    expect(Net::HTTP).to receive(:start).with(anything, anything, hash_including(read_timeout: 120)).and_call_original
+    provider.chat(system: "s", messages: [ { role: :user, text: "x" } ])
+  end
+
   it "maps finish reasons" do
     { "length" => :max_tokens, "content_filter" => :refusal, nil => :end }.each do |reason, stop|
       stub_request(:post, endpoint).to_return(completion({ role: "assistant", content: "x" }, finish_reason: reason))

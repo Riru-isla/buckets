@@ -8,6 +8,9 @@
 class Receipt < ApplicationRecord
   MAX_PHOTO_SIZE = 15.megabytes
   REJECTED_KEPT_FOR = 7.days
+  # Still "reading" after this long: the job was lost (e.g. the server restarted)
+  # or the model hangs, so it may be read again or rejected.
+  STUCK_AFTER = 5.minutes
 
   belongs_to :household
   belongs_to :created_by, class_name: "User", optional: true
@@ -35,6 +38,15 @@ class Receipt < ApplicationRecord
   # Undoes a rejection: back to review, or to "couldn't read" if nothing was read.
   def restore!
     update!(status: proposal ? :to_review : :failed, rejected_at: nil)
+  end
+
+  def stuck?
+    reading? && updated_at < STUCK_AFTER.ago
+  end
+
+  # Waiting for the user, or stuck: it can be read again or rejected.
+  def actionable?
+    to_review? || failed? || stuck?
   end
 
   # When a rejected receipt is deleted for good (nil otherwise).
