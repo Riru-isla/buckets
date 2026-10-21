@@ -124,8 +124,11 @@ In development, put them in `backend/.env` (git-ignored; see `backend/.env.examp
 
 ### AI assistant
 
-The assistant answers questions about the household's money, and can fill in the app's forms (for now, a new
-purchase): the answer carries the values, the app opens its own form with them, and only the user's click saves. It can only call a few read-only tools that query the
+The assistant answers questions about the household's money, and can fill in the app's forms (new purchase,
+expense — also repeating ones —, income and bucket): the answer carries the values, the app opens its own form with
+them, and only the user's click saves. For a guided setup ("I earn 3000, split it into…, I pay rent 650…") it plans
+the steps once (income → buckets → repeating expenses) and the app opens each form in turn, to save or skip. The
+assistant never starts on its own. It can only call a few read-only tools that query the
 signed-in household's data (`app/services/assistant/tools.rb`); it has no access to the database, files or code beyond
 that. Providers are tried in order, and the next one is used when one is down, rate limited or has a bad key. Only
 metadata (provider, model, latency, tokens, error) is logged in `llm_calls`, never questions or answers.

@@ -1,16 +1,18 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useBudgetStore } from '@/stores/budget'
 import { useCatalogStore } from '@/stores/catalog'
 import { useExpensesStore } from '@/stores/expenses'
 import { usePurchasesStore } from '@/stores/purchases'
 import { useReceiptsStore } from '@/stores/receipts'
+import { useAssistantStore } from '@/stores/assistant'
 import { useAction } from '@/composables/useAction'
 import { todayISO } from '@/utils/dates'
 import { parseAmount } from '@/utils/money'
 import { lastBucket, rememberBucket } from '@/utils/preferences'
 import ConfirmButton from '@/components/ConfirmButton.vue'
+import PrefillNote from '@/components/PrefillNote.vue'
 import ReceiptPhoto from '@/components/ReceiptPhoto.vue'
 import TagInput from '@/components/TagInput.vue'
 
@@ -21,6 +23,9 @@ const catalog = useCatalogStore()
 const expenses = useExpensesStore()
 const purchases = usePurchasesStore()
 const receipts = useReceiptsStore()
+const assistant = useAssistantStore()
+// Filled in by the assistant (e.g. a step of the guided setup).
+const prefilled = ref(false)
 const { busy, error, run } = useAction()
 
 const expenseId = computed(() => (route.params.id ? Number(route.params.id) : null))
@@ -68,7 +73,45 @@ onMounted(async () => {
     if (receiptId.value) fillFromReceipt((receipt.value = await receipts.fetch(receiptId.value)))
   }))
   loaded.value = true
+  applyPrefill()
 })
+
+// The assistant can fill in a new expense; consecutive setup steps refill it here.
+watch(() => assistant.prefill, applyPrefill)
+
+function applyPrefill() {
+  if (!loaded.value || loadFailed.value || expenseId.value || receiptId.value) return
+  const prefill = assistant.takePrefill('expense')
+  if (!prefill) return
+  const v = prefill.values
+  setDefaults()
+  Object.assign(form, {
+    amount: v.amount.replace('.', ','),
+    description: v.description,
+    tags: [...(v.tags ?? [])],
+    paid: v.paid !== false,
+    spent_on: todayISO(),
+    repeats_monthly: v.repeats_monthly === true,
+    note: v.note ?? '',
+    purchase_id: null,
+  })
+  const bucket = buckets.value.find(
+    (a) => a.bucket_id === v.bucket_id || sameName(a.bucket_name, v.bucket_name),
+  )
+  if (bucket) form.bucket_id = bucket.bucket_id
+  const category = catalog.categories.find(
+    (c) => c.id === v.category_id || sameName(c.name, v.category_name),
+  )
+  if (category) form.category_id = category.id
+  touched.bucket = !!bucket
+  touched.category = !!category
+  error.value = ''
+  prefilled.value = true
+}
+
+function sameName(a, b) {
+  return !!b && a.toLowerCase() === b.toLowerCase()
+}
 
 function fillFrom(expense) {
   original.value = expense
@@ -167,7 +210,14 @@ async function submit() {
     }
   })
   // New expenses go back to the dashboard (or the receipts); edits return to the bucket.
+  // During a guided setup the next step opens its own form instead.
   if (!saved) return
+  if (!expenseId.value && prefilled.value) {
+    prefilled.value = false
+    const wasStep = assistant.setupStep?.form === 'expense'
+    assistant.stepSaved('expense')
+    if (wasStep && !assistant.setupFinished) return
+  }
   if (expenseId.value) router.push(`/buckets/${form.bucket_id}`)
   else router.push(receiptId.value ? '/receipts' : '/')
 }
@@ -203,6 +253,7 @@ async function remove() {
           >
         </figcaption>
       </figure>
+      <PrefillNote v-if="prefilled" save="Add expense" />
       <form class="card stack" @submit.prevent="submit">
         <label>
           Amount

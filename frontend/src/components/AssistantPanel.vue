@@ -16,7 +16,13 @@ const PROVIDERS = {
   local: 'Local model',
 }
 
-const FORMS = { purchase: 'Purchase form' }
+const FORMS = {
+  purchase: 'Purchase form',
+  expense: 'Expense form',
+  income_source: 'Income form',
+  bucket: 'Bucket form',
+}
+const STEP_MARKS = { done: '✓', skipped: '–', pending: '' }
 
 const assistant = useAssistantStore()
 const router = useRouter()
@@ -129,6 +135,39 @@ function onKeydown(event) {
       </button>
     </header>
 
+    <section v-if="assistant.setup" class="setup-card" aria-label="Guided setup">
+      <p class="setup-title">
+        <template v-if="assistant.setupFinished">Setup finished ✓</template>
+        <template v-else>
+          Setup · step {{ assistant.setup.index + 1 }} of {{ assistant.setup.steps.length }}
+        </template>
+      </p>
+      <ol class="setup-steps">
+        <li
+          v-for="(step, index) in assistant.setup.steps"
+          :key="index"
+          :class="[assistant.setup.statuses[index], { current: index === assistant.setup.index }]"
+        >
+          <span class="setup-mark" aria-hidden="true">{{
+            index === assistant.setup.index ? '●' : STEP_MARKS[assistant.setup.statuses[index]]
+          }}</span>
+          {{ step.title }}
+          <span v-if="assistant.setup.statuses[index] !== 'pending'" class="visually-hidden">
+            ({{ assistant.setup.statuses[index] }})</span
+          >
+        </li>
+      </ol>
+      <div class="setup-actions">
+        <template v-if="!assistant.setupFinished">
+          <button type="button" class="small" @click="assistant.openStep()">Open the form</button>
+          <button type="button" class="secondary small" @click="assistant.skipStep()">Skip</button>
+        </template>
+        <button type="button" class="link muted-link" @click="assistant.stopSetup()">
+          {{ assistant.setupFinished ? 'Close' : 'Stop setup' }}
+        </button>
+      </div>
+    </section>
+
     <div ref="log" class="assistant-log">
       <div v-if="!assistant.messages.length" class="muted small-text">
         <p>
@@ -155,6 +194,20 @@ function onKeydown(event) {
             v-html="renderMarkdown(message.content)"
           ></div>
           <p v-else class="chat-text">{{ message.content }}</p>
+          <div v-if="message.action?.type === 'setup'" class="chat-action">
+            <p>🧭 A setup in {{ message.action.steps.length }} steps, one form at a time:</p>
+            <ol class="setup-plan">
+              <li v-for="(step, index) in message.action.steps" :key="index">{{ step.title }}</li>
+            </ol>
+            <button
+              type="button"
+              class="small"
+              :disabled="!!assistant.setup && !assistant.setupFinished"
+              @click="assistant.startSetup(message.action)"
+            >
+              Start setup
+            </button>
+          </div>
           <p v-if="message.action?.type === 'prefill'" class="chat-action">
             📝 {{ FORMS[message.action.form] ?? 'Form' }} filled in: check it and save it yourself.
             <button type="button" class="link" @click="assistant.reopen(message.action)">

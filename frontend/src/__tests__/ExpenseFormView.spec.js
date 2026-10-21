@@ -5,6 +5,7 @@ import { useBudgetStore } from '@/stores/budget'
 import { useCatalogStore } from '@/stores/catalog'
 import { useExpensesStore } from '@/stores/expenses'
 import { useReceiptsStore } from '@/stores/receipts'
+import { useAssistantStore } from '@/stores/assistant'
 import { rememberBucket } from '@/utils/preferences'
 import { todayISO } from '@/utils/dates'
 import {
@@ -482,6 +483,128 @@ describe('ExpenseFormView', () => {
         "The model couldn't read it (Couldn't read it: blurry): fill it in by hand.",
       )
       expect(input(wrapper, 'Amount').element.value).toBe('')
+    })
+  })
+
+  describe('filled in by the assistant', () => {
+    const rent = {
+      type: 'prefill',
+      form: 'expense',
+      values: {
+        description: 'Rent',
+        amount: '650.00',
+        bucket_name: 'fixed',
+        category_name: 'HOBBIES',
+        paid: false,
+        repeats_monthly: true,
+        note: 'flat',
+      },
+    }
+
+    async function mountWithPrefill(prefill, setup = null) {
+      route = { params: {}, query: {} }
+      const month = sampleMonth()
+      month.allocations[1].bucket_name = 'Fixed'
+      const pinia = testingPinia({
+        budget: { month },
+        catalog: { categories: sampleCategories(), tags: [] },
+        assistant: { setup },
+      })
+      const assistant = useAssistantStore(pinia)
+      assistant.takePrefill.mockImplementation(() => prefill)
+      const expenses = useExpensesStore(pinia)
+      expenses.suggestion.mockResolvedValue(null)
+      const wrapper = mount(ExpenseFormView, {
+        global: { plugins: [pinia], stubs: { RouterLink: RouterLinkStub } },
+      })
+      await flushPromises()
+      return { wrapper, assistant, expenses }
+    }
+
+    it('fills in a repeating expense, matching bucket and category by name', async () => {
+      const { wrapper, expenses } = await mountWithPrefill(rent)
+
+      expect(wrapper.get('.prefill-note').text()).toContain('click “Add expense”')
+      expect(input(wrapper, 'Amount').element.value).toBe('650,00')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+
+      expect(expenses.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: 'Rent',
+          amount: '650.00',
+          bucket_id: 42,
+          category_id: 62,
+          status: 'expected',
+          spent_on: null,
+          repeats_monthly: true,
+          note: 'flat',
+        }),
+      )
+      expect(push).toHaveBeenCalledWith('/')
+    })
+
+    it('keeps the defaults for names it does not know, paid by default', async () => {
+      const { wrapper, expenses } = await mountWithPrefill({
+        form: 'expense',
+        values: { description: 'Gym', amount: '35.00', bucket_name: 'Nope', tags: ['sport'] },
+      })
+      await wrapper.get('form').trigger('submit')
+      expect(expenses.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bucket_id: 41,
+          category_id: 63,
+          status: 'confirmed',
+          tags: ['sport'],
+          repeats_monthly: false,
+        }),
+      )
+    })
+
+    it('stays for the next setup step, and goes home after the last', async () => {
+      const setup = {
+        steps: [{ form: 'expense' }, { form: 'expense' }],
+        index: 0,
+        statuses: ['pending', 'pending'],
+      }
+      const { wrapper, assistant } = await mountWithPrefill(rent, setup)
+      assistant.stepSaved.mockImplementation(() => (assistant.setup.index += 1))
+
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(assistant.stepSaved).toHaveBeenCalledWith('expense')
+      expect(push).not.toHaveBeenCalled()
+
+      assistant.prefill = { ...rent }
+      await flushPromises()
+      expect(wrapper.find('.prefill-note').exists()).toBe(true)
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(push).toHaveBeenCalledWith('/')
+    })
+
+    it('ignores prefills while editing, from a receipt, or when loading failed', async () => {
+      route = { params: { id: '51' }, query: {} }
+      const pinia = testingPinia({
+        budget: { month: sampleMonth() },
+        catalog: { categories: sampleCategories(), tags: [] },
+      })
+      const assistant = useAssistantStore(pinia)
+      useExpensesStore(pinia).fetch.mockResolvedValue(sampleExpense())
+      mount(ExpenseFormView, {
+        global: { plugins: [pinia], stubs: { RouterLink: RouterLinkStub } },
+      })
+      await flushPromises()
+      expect(assistant.takePrefill).not.toHaveBeenCalled()
+
+      route = { params: {}, query: {} }
+      const failing = testingPinia()
+      useBudgetStore(failing).loadCurrentMonth.mockRejectedValue(new Error('down'))
+      mount(ExpenseFormView, {
+        global: { plugins: [failing], stubs: { RouterLink: RouterLinkStub } },
+      })
+      await flushPromises()
+      expect(useAssistantStore(failing).takePrefill).not.toHaveBeenCalled()
     })
   })
 })

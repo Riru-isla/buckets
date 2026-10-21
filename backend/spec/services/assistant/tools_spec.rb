@@ -21,13 +21,28 @@ RSpec.describe Assistant::Tools do
   it "offers read tools and form prefills, each with a closed schema" do
     expect(tools.definitions.map { it[:name] })
       .to eq(%w[list_months get_month get_insights list_expenses get_overview get_savings prefill_purchase_form
-                list_purchases])
+                prefill_expense_form prefill_income_form prefill_bucket_form plan_setup list_purchases])
     expect(tools.definitions.map { it[:input_schema][:additionalProperties] }).to all(be(false))
   end
 
   describe "guardrails" do
     it "rejects tools that don't exist" do
       expect(error("delete_expense")).to match(/Unknown tool "delete_expense". Available: list_months/)
+    end
+
+    it "checks true/false values and lists of items, item by item" do
+      expect(error("prefill_expense_form", { "description" => "Rent", "amount" => 650, "repeats_monthly" => "yes" }))
+        .to eq("repeats_monthly must be true or false.")
+      expect(error("plan_setup", { "buckets" => "Savings" })).to eq("buckets must be a list.")
+      expect(error("plan_setup", { "buckets" => [ "Savings" ] })).to eq("buckets[0] must be an object.")
+      expect(error("plan_setup", { "buckets" => [ { "name" => "Savings" } ] }))
+        .to eq("Missing parameter(s) in buckets[0]: amount.")
+      expect(error("plan_setup", { "buckets" => [ { "name" => "Savings", "amount" => 1, "color" => "teal" } ] }))
+        .to eq("Unknown parameter(s) in buckets[0]: color.")
+      expect(error("plan_setup", { "buckets" => [ { "name" => 5, "amount" => 1 } ] }))
+        .to eq("name must be text in buckets[0].")
+      expect(error("plan_setup", { "buckets" => Array.new(41) { { "name" => "x", "amount" => 1 } } }))
+        .to eq("buckets has too many items (40 at most).")
     end
 
     it "requires the required parameters and checks numbers" do
@@ -209,6 +224,37 @@ RSpec.describe Assistant::Tools do
     expect(error("prefill_purchase_form", { "name" => "Xbox", "total_amount" => 1, "category" => "Toys" }))
       .to start_with("There is no category called \"Toys\". Categories:")
     expect(tools.call("list_months", {})).not_to have_key(:action)
+  end
+
+  it "fills in the expense, income and bucket forms" do
+    create(:bucket, household: household, name: "Fixed expenses")
+
+    expense = tools.call("prefill_expense_form", { "description" => "Rent", "amount" => 650, "bucket" => "fixed expenses",
+                                                   "repeats_monthly" => true })
+    expect(expense[:action]).to include(form: "expense", path: "/expenses/new",
+                                        values: include(description: "Rent", amount: "650.00", paid: false, repeats_monthly: true))
+    expect(JSON.parse(expense[:content]).dig("data", "note")).to include("Add expense")
+
+    income = tools.call("prefill_income_form", { "name" => "Salary", "expected_amount" => 3000 })
+    expect(income[:action]).to include(form: "income_source", path: "/plan", values: { name: "Salary", expected_amount: "3000.00" })
+
+    bucket = tools.call("prefill_bucket_form", { "name" => "Holidays", "monthly_amount" => 200, "kind" => "savings" })
+    expect(bucket[:action]).to include(form: "bucket", values: { name: "Holidays", kind: "savings", monthly_amount: "200.00" })
+
+    expect(error("prefill_bucket_form", { "name" => "Fixed expenses", "monthly_amount" => 1 })).to include("already a bucket")
+  end
+
+  it "plans a guided setup, telling the model the steps" do
+    result = tools.call("plan_setup", {
+      "income_sources" => [ { "name" => "Salary", "amount" => 3000 } ],
+      "buckets" => [ { "name" => "Fixed expenses", "amount" => 1000 } ],
+      "repeating_expenses" => [ { "description" => "Rent", "amount" => 650, "bucket" => "Fixed expenses" } ]
+    })
+
+    expect(result[:action][:type]).to eq("setup")
+    expect(JSON.parse(result[:content])["data"]).to include(
+      "steps" => [ "Income: Salary", "Bucket: Fixed expenses", "Repeating expense: Rent" ], "skipped" => []
+    )
   end
 
   it "lists purchases" do

@@ -149,8 +149,10 @@ async function submit() {
   const data = payload()
   if (!data) return
   let created
-  if (await run(async () => (created = await purchases.create(data))))
+  if (await run(async () => (created = await purchases.create(data)))) {
+    assistant.stepSaved('purchase')
     router.push(`/purchases/${created.id}`)
+  }
 }
 </script>
 

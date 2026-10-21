@@ -1,6 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useBudgetStore } from '@/stores/budget'
+import { useAssistantStore } from '@/stores/assistant'
 import { useAction } from '@/composables/useAction'
 import { bucketClass } from '@/utils/colors'
 import { isZero, parseAmount, percentage } from '@/utils/money'
@@ -8,11 +9,14 @@ import ColorPicker from './ColorPicker.vue'
 import ConfirmButton from './ConfirmButton.vue'
 import EditableAmount from './EditableAmount.vue'
 import MoneyText from './MoneyText.vue'
+import PrefillNote from './PrefillNote.vue'
 
 const props = defineProps({ month: { type: Object, required: true } })
 
 const budget = useBudgetStore()
+const assistant = useAssistantStore()
 const { busy, error, run } = useAction()
+const prefilled = ref(false)
 
 const name = ref('')
 const amount = ref('')
@@ -23,6 +27,20 @@ const pickingColorFor = ref(null)
 async function changeColor(allocation, color) {
   pickingColorFor.value = null
   await run(() => budget.updateBucket(allocation.bucket_id, { color }))
+}
+
+// The assistant can fill in "Add bucket" (the user adds it).
+onMounted(applyPrefill)
+watch(() => assistant.prefill, applyPrefill)
+
+function applyPrefill() {
+  const prefill = assistant.takePrefill('bucket')
+  if (!prefill) return
+  name.value = prefill.values.name ?? ''
+  amount.value = prefill.values.monthly_amount?.replace('.', ',') ?? ''
+  kind.value = prefill.values.kind === 'savings' ? 'savings' : 'spending'
+  error.value = ''
+  prefilled.value = true
 }
 
 function share(allocation) {
@@ -42,6 +60,8 @@ async function add() {
     name.value = ''
     amount.value = ''
     kind.value = 'spending'
+    prefilled.value = false
+    assistant.stepSaved('bucket')
   }
 }
 </script>
@@ -114,6 +134,7 @@ async function add() {
       </li>
     </ul>
 
+    <PrefillNote v-if="prefilled" save="Add bucket" />
     <form class="add-form" @submit.prevent="add">
       <input
         v-model="name"

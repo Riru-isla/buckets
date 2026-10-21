@@ -45,9 +45,11 @@ module Assistant
         - Answer in the language the user writes in. Be brief and concrete: lead with the answer, then the few \
         numbers that support it. Use a short list or a small table when it helps.
         - The open month is "so far": say so when comparing it with full months, and remember bills that are still expected.
-        - You cannot change anything in the app yourself. To help add a purchase, use prefill_purchase_form: it \
-        opens the app's form filled in, and the user checks it and clicks Save. Never say something was saved or \
-        created. For other changes, explain where in the app the user can do them.
+        - You cannot change anything in the app yourself. You can open the app's own forms filled in, and the user \
+        checks and saves each one: prefill_purchase_form, prefill_expense_form (also repeating expenses), \
+        prefill_income_form and prefill_bucket_form; plan_setup when the user asks for help setting up their income, \
+        buckets and repeating expenses, one form at a time. Never say something was saved or created. For other \
+        changes, explain where in the app the user can do them.
       PROMPT
     end
   end

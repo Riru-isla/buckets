@@ -335,6 +335,88 @@ describe('AssistantPanel', () => {
     })
   })
 
+  describe('guided setup', () => {
+    const steps = [
+      { form: 'income_source', path: '/plan', title: 'Income: Salary', values: {} },
+      { form: 'bucket', path: '/plan', title: 'Bucket: Savings', values: {} },
+    ]
+
+    beforeEach(() => {
+      push.mockReset()
+      window.matchMedia = vi.fn(() => ({ matches: false }))
+    })
+
+    it('shows the planned steps in the answer and starts them on request', async () => {
+      const assistant = useAssistantStore()
+      assistant.messages = [
+        { role: 'user', content: 'Help me set up' },
+        { role: 'assistant', content: 'Here is the plan', action: { type: 'setup', steps } },
+      ]
+      await mountOpen()
+
+      const plan = wrapper.get('.chat-action')
+      expect(plan.text()).toContain('A setup in 2 steps')
+      expect(plan.findAll('li').map((li) => li.text())).toEqual([
+        'Income: Salary',
+        'Bucket: Savings',
+      ])
+      await button(plan, 'Start setup').trigger('click')
+      await flushPromises()
+
+      expect(push).toHaveBeenCalledWith('/plan')
+      const card = wrapper.get('.setup-card')
+      expect(card.get('.setup-title').text()).toBe('Setup · step 1 of 2')
+      expect(card.findAll('.setup-steps li').map((li) => li.text())).toEqual([
+        '● Income: Salary',
+        'Bucket: Savings',
+      ])
+      expect(button(plan, 'Start setup').attributes('disabled')).toBeDefined()
+
+      await button(card, 'Skip').trigger('click')
+      const stepTexts = () =>
+        card.findAll('.setup-steps li').map((li) => li.text().replace(/\s+/g, ' '))
+      expect(stepTexts()[0]).toBe('– Income: Salary (skipped)')
+      await button(card, 'Open the form').trigger('click')
+      expect(assistant.prefill.form).toBe('bucket')
+
+      assistant.stepSaved('bucket')
+      await flushPromises()
+      expect(card.get('.setup-title').text()).toBe('Setup finished ✓')
+      expect(stepTexts()[1]).toBe('✓ Bucket: Savings (done)')
+      expect(button(card, 'Skip')).toBeUndefined()
+      expect(button(plan, 'Start setup').attributes('disabled')).toBeUndefined()
+
+      await button(card, 'Close').trigger('click')
+      expect(wrapper.find('.setup-card').exists()).toBe(false)
+    })
+
+    it('can be stopped halfway', async () => {
+      const assistant = useAssistantStore()
+      assistant.startSetup({ type: 'setup', steps })
+      await mountOpen()
+      await button(wrapper.get('.setup-card'), 'Stop setup').trigger('click')
+      expect(assistant.setup).toBeNull()
+    })
+
+    it('names each form it fills in', async () => {
+      const assistant = useAssistantStore()
+      assistant.messages = ['expense', 'income_source', 'bucket'].flatMap((form) => [
+        { role: 'user', content: 'x' },
+        {
+          role: 'assistant',
+          content: 'y',
+          action: { type: 'prefill', form, path: '/plan', values: {} },
+        },
+      ])
+      await mountOpen()
+      expect(wrapper.findAll('.chat-action').map((a) => a.text().split(' filled in')[0])).toEqual([
+        '📝 Expense form',
+        '📝 Income form',
+        '📝 Bucket form',
+      ])
+    })
+  })
+
   it('names unknown providers as they come', async () => {
     api.post.mockResolvedValue(reply('ok', 'mistral'))
     await mountOpen()

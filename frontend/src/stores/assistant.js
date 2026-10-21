@@ -14,6 +14,9 @@ export const useAssistantStore = defineStore('assistant', {
   // provider: the one picked in the panel, asked first ('' = that order)
   // prefill: a form the assistant filled in, waiting for that form to show it
   //          ({ type: 'prefill', form: 'purchase', path, values }), or null
+  // setup: a guided setup in progress, or null:
+  //        { steps: [{ form, path, title, values }], index, statuses: ['done'|'skipped'|'pending'] }
+  //        index === steps.length once every step was saved or skipped
   state: () => ({
     open: false,
     messages: [],
@@ -22,7 +25,14 @@ export const useAssistantStore = defineStore('assistant', {
     providers: null,
     provider: assistantProvider(),
     prefill: null,
+    setup: null,
   }),
+
+  getters: {
+    // The setup step whose form is open, or null.
+    setupStep: (state) => state.setup?.steps[state.setup.index] ?? null,
+    setupFinished: (state) => !!state.setup && state.setup.index >= state.setup.steps.length,
+  },
 
   actions: {
     toggle() {
@@ -77,6 +87,47 @@ export const useAssistantStore = defineStore('assistant', {
     // Opens a form the assistant filled in again (e.g. after navigating away).
     reopen(action) {
       this.prefill = { ...action }
+    },
+
+    // Starts a guided setup the assistant planned: each step's form opens in
+    // turn, filled in, for the user to save or skip.
+    startSetup(action) {
+      this.setup = {
+        steps: action.steps,
+        index: 0,
+        statuses: action.steps.map(() => 'pending'),
+      }
+      this.openStep()
+    },
+
+    // Opens the current setup step's form (again).
+    openStep() {
+      const step = this.setupStep
+      if (step)
+        this.prefill = { type: 'prefill', form: step.form, path: step.path, values: step.values }
+    },
+
+    // A form was saved: if it was the current setup step's, move on.
+    stepSaved(form) {
+      if (this.setupStep?.form !== form) return
+      this.setup.statuses[this.setup.index] = 'done'
+      this.advance()
+    },
+
+    skipStep() {
+      if (!this.setupStep) return
+      this.setup.statuses[this.setup.index] = 'skipped'
+      this.advance()
+    },
+
+    stopSetup() {
+      this.setup = null
+      this.prefill = null
+    },
+
+    advance() {
+      this.setup.index += 1
+      this.openStep()
     },
 
     // The prefill waiting for this form, handed over once.

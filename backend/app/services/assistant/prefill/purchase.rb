@@ -11,7 +11,7 @@ module Assistant
       NOTE = "The new purchase form will open with these values for the user to check. Nothing is saved: " \
              "tell the user to review the form and click \"Add purchase\"."
 
-      class Invalid < StandardError; end
+      Invalid = Prefill::Invalid
 
       def initialize(household)
         @household = household

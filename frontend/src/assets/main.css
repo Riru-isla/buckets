@@ -1745,3 +1745,55 @@ button.link.muted-link {
   font-weight: 600;
   margin: 8px 0 12px;
 }
+
+/* Guided setup */
+.setup-card {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent-soft);
+}
+.setup-title {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.setup-steps,
+.setup-plan {
+  margin: 0 0 8px;
+  padding-left: 22px;
+  font-size: 0.9rem;
+}
+.setup-steps {
+  list-style: none;
+  padding-left: 0;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.setup-steps li.done,
+.setup-steps li.skipped {
+  color: var(--muted);
+}
+.setup-steps li.current {
+  font-weight: 600;
+}
+.setup-mark {
+  display: inline-block;
+  width: 1.2em;
+}
+.setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.setup-progress {
+  margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  font-size: 0.9rem;
+}
+.prefill-note p {
+  margin: 0;
+}

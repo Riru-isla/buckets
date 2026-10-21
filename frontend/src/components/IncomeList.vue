@@ -1,19 +1,36 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useBudgetStore } from '@/stores/budget'
+import { useAssistantStore } from '@/stores/assistant'
 import { useAction } from '@/composables/useAction'
 import { isZero, parseAmount } from '@/utils/money'
 import ConfirmButton from './ConfirmButton.vue'
 import EditableAmount from './EditableAmount.vue'
 import MoneyText from './MoneyText.vue'
+import PrefillNote from './PrefillNote.vue'
 
 defineProps({ month: { type: Object, required: true } })
 
 const budget = useBudgetStore()
+const assistant = useAssistantStore()
 const { busy, error, run } = useAction()
 
 const name = ref('')
 const amount = ref('')
+const prefilled = ref(false)
+
+// The assistant can fill in "Add income" (the user adds it).
+onMounted(applyPrefill)
+watch(() => assistant.prefill, applyPrefill)
+
+function applyPrefill() {
+  const prefill = assistant.takePrefill('income_source')
+  if (!prefill) return
+  name.value = prefill.values.name ?? ''
+  amount.value = prefill.values.expected_amount?.replace('.', ',') ?? ''
+  error.value = ''
+  prefilled.value = true
+}
 
 async function add() {
   const expected = parseAmount(amount.value)
@@ -27,6 +44,8 @@ async function add() {
   if (added) {
     name.value = ''
     amount.value = ''
+    prefilled.value = false
+    assistant.stepSaved('income_source')
   }
 }
 
@@ -98,6 +117,7 @@ function hasDifference(entry) {
       </li>
     </ul>
 
+    <PrefillNote v-if="prefilled" save="Add income" />
     <form class="add-form" @submit.prevent="add">
       <input
         v-model="name"

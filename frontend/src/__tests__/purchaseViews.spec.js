@@ -156,6 +156,7 @@ describe('PurchaseFormView', () => {
       upfront: { amount: '800.00', source: 'savings' },
     })
     expect(push).toHaveBeenCalledWith('/purchases/9')
+    expect(useAssistantStore().stepSaved).toHaveBeenCalledWith('purchase')
   })
 
   it('pays from a savings goal, outright or upfront', async () => {

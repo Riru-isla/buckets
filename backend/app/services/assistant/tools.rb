@@ -107,6 +107,78 @@ module Assistant
         }
       },
       {
+        name: "prefill_expense_form",
+        description: "Opens the app's \"new expense\" form filled in, for the user to check and save (nothing is " \
+                     "saved by this tool). For a one-off expense, or a repeating one (repeats_monthly: rent, " \
+                     "subscriptions, the gym...): repeating ones come back as expected every month. Bucket and " \
+                     "category are names from get_overview.",
+        input_schema: {
+          type: "object",
+          properties: {
+            description: { type: "string", description: "What it is, short: \"Rent\", \"Netflix\", \"Mercadona\"." },
+            amount: { type: "number", description: "The amount, e.g. 650." },
+            bucket: { type: "string", description: "The bucket it's paid from." },
+            category: { type: "string", description: "A category name." },
+            repeats_monthly: { type: "boolean", description: "true for something paid every month." },
+            paid: { type: "boolean", description: "Already paid this month? Default: yes for one-off, no for repeating." },
+            note: { type: "string", description: "Optional note." }
+          },
+          required: %w[description amount], additionalProperties: false
+        }
+      },
+      {
+        name: "prefill_income_form",
+        description: "Opens the Plan page's \"Add income\" form filled in, for the user to check and save: a new " \
+                     "source of income expected every month (a salary, a pension...).",
+        input_schema: {
+          type: "object",
+          properties: {
+            name: { type: "string", description: "e.g. \"Salary\"." },
+            expected_amount: { type: "number", description: "What is expected each month." }
+          },
+          required: %w[name expected_amount], additionalProperties: false
+        }
+      },
+      {
+        name: "prefill_bucket_form",
+        description: "Opens the Plan page's \"Add bucket\" form filled in, for the user to check and save: a new " \
+                     "part of the monthly income set apart for something (\"Day to day\", \"Holidays\").",
+        input_schema: {
+          type: "object",
+          properties: {
+            name: { type: "string", description: "The bucket's name." },
+            monthly_amount: { type: "number", description: "How much goes into it each month." },
+            kind: { type: "string", enum: %w[spending savings], description: "savings: money kept, not spent. Default spending." }
+          },
+          required: %w[name monthly_amount], additionalProperties: false
+        }
+      },
+      {
+        name: "plan_setup",
+        description: "Guided setup, when the user asks for help setting up the app (or a big part of it) from what " \
+                     "they tell you: their income, how they want to split it into buckets, and their repeating " \
+                     "expenses. The app then opens each form in turn for the user to check and save, one by one " \
+                     "(they can skip any). Only include what the user said; what already exists is left out.",
+        input_schema: {
+          type: "object",
+          properties: {
+            income_sources: { type: "array", items: { type: "object", properties: {
+              name: { type: "string" }, amount: { type: "number", description: "Expected each month." }
+            }, required: %w[name amount], additionalProperties: false } },
+            buckets: { type: "array", items: { type: "object", properties: {
+              name: { type: "string" }, amount: { type: "number", description: "Each month." },
+              kind: { type: "string", enum: %w[spending savings] }
+            }, required: %w[name amount], additionalProperties: false } },
+            repeating_expenses: { type: "array", items: { type: "object", properties: {
+              description: { type: "string" }, amount: { type: "number" },
+              bucket: { type: "string", description: "A bucket in the app or in this plan." },
+              category: { type: "string" }
+            }, required: %w[description amount], additionalProperties: false } }
+          },
+          required: [], additionalProperties: false
+        }
+      },
+      {
         name: "list_purchases",
         description: "Big things paid outright or in parts: total, paid so far, what is left, monthly payment, " \
                      "the bucket paying it and when the last payment is expected.",
@@ -133,7 +205,7 @@ module Assistant
 
       data = send(name, **arguments)
       result({ ok: true, data: data }).merge(@action ? { action: @action } : {})
-    rescue Prefill::Purchase::Invalid => e
+    rescue Prefill::Invalid => e
       error(e.message)
     rescue ActiveRecord::RecordNotFound
       error("Not found: no such id in this household. Leave month_id out for the open month, or use the ids " \
@@ -253,31 +325,59 @@ module Assistant
       { prefilled: @action[:values], note: Prefill::Purchase::NOTE }
     end
 
+    def prefill_expense_form(**)
+      @action = Prefill::Expense.new(@household).action(**)
+      { prefilled: @action[:values], note: "The new expense form will open filled in. Nothing is saved: tell the " \
+                                           "user to check it and click \"Add expense\"." }
+    end
+
+    def prefill_income_form(**)
+      @action = Prefill::IncomeSource.new(@household).action(**)
+      { prefilled: @action[:values], note: "The Plan page will open with the \"Add income\" form filled in, " \
+                                           "for the user to check and add." }
+    end
+
+    def prefill_bucket_form(**)
+      @action = Prefill::Bucket.new(@household).action(**)
+      { prefilled: @action[:values], note: "The Plan page will open with the \"Add bucket\" form filled in, " \
+                                           "for the user to check and add." }
+    end
+
+    def plan_setup(**lists)
+      @action = Prefill::Setup.new(@household).action(**lists.transform_values { it.map(&:stringify_keys) })
+      { steps: @action[:steps].map { it[:title] }, skipped: @action[:skipped],
+        note: "The app shows these steps; the user starts them and checks and saves each form, one by one " \
+              "(or skips it). Nothing is saved yet. Tell the user briefly what the steps are." }
+    end
+
     def find_month(month_id)
       month_id ? @household.months.find(month_id) : @household.current_month!
     end
+
+    MAX_ITEMS = 40
 
     # Returns [keyword arguments, nil] or [nil, "what is wrong"].
     def validate(schema, input)
       input = input.to_h.deep_stringify_keys if input.respond_to?(:to_h) && !input.is_a?(String)
       return [ nil, "Input must be a JSON object." ] unless input.is_a?(Hash)
 
+      problem = check_object(schema, input, nil)
+      problem ? [ nil, problem ] : [ input.deep_symbolize_keys, nil ]
+    end
+
+    def check_object(schema, input, where)
       properties = schema[:properties]
       unknown = input.keys - properties.keys.map(&:to_s)
-      return [ nil, "Unknown parameter(s): #{unknown.join(', ')}." ] if unknown.any?
+      return "Unknown parameter(s)#{where}: #{unknown.join(', ')}." if unknown.any?
 
       missing = schema[:required] - input.keys
-      return [ nil, "Missing parameter(s): #{missing.join(', ')}." ] if missing.any?
+      return "Missing parameter(s)#{where}: #{missing.join(', ')}." if missing.any?
 
-      arguments = {}
       input.each do |key, value|
-        spec = properties[key.to_sym]
-        problem = check(key, value, spec)
-        return [ nil, problem ] if problem
-
-        arguments[key.to_sym] = value
+        problem = check(key, value, properties[key.to_sym])
+        return "#{problem.delete_suffix('.')}#{where}." if problem
       end
-      [ arguments, nil ]
+      nil
     end
 
     def check(key, value, spec)
@@ -286,12 +386,29 @@ module Assistant
         "#{key} must be a whole number." unless value.is_a?(Integer)
       when "number" # amounts: models send 1500, 99.9 or "1500"; the tool checks the value itself
         "#{key} must be a number." unless value.is_a?(Numeric) || value.is_a?(String)
+      when "boolean"
+        "#{key} must be true or false." unless [ true, false ].include?(value)
+      when "array"
+        check_list(key, value, spec[:items])
       else # "string"
         return "#{key} must be text." unless value.is_a?(String)
         return "#{key} is too long." if value.length > 100
 
         "#{key} must be one of: #{spec[:enum].join(', ')}." if spec[:enum] && !spec[:enum].include?(value)
       end
+    end
+
+    def check_list(key, list, items)
+      return "#{key} must be a list." unless list.is_a?(Array)
+      return "#{key} has too many items (#{MAX_ITEMS} at most)." if list.size > MAX_ITEMS
+
+      list.each_with_index do |item, index|
+        return "#{key}[#{index}] must be an object." unless item.is_a?(Hash)
+
+        problem = check_object(items, item, " in #{key}[#{index}]")
+        return problem if problem
+      end
+      nil
     end
 
     def result(payload)
