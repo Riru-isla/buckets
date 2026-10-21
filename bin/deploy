@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Updates production with the code in this folder: backs up, builds the web app,
+# migrates, and restarts the server. Run it after pulling or committing changes.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ENV_FILE="$ROOT/backend/.env.production"
+[ -f "$ENV_FILE" ] || { echo "Missing $ENV_FILE (copy backend/.env.production.example)" >&2; exit 1; }
+set -a; source "$ENV_FILE"; set +a
+
+echo "== Backing up first"
+if psql -lqt | cut -d'|' -f1 | grep -qw buckets_production; then "$ROOT/bin/backup"; else echo "(no production database yet)"; fi
+
+echo "== Backend gems"
+(cd "$ROOT/backend" && bundle check >/dev/null || bundle install)
+
+echo "== Building the web app"
+(cd "$ROOT/frontend" && npm ci --silent && npm run build --silent)
+PUBLIC="$ROOT/backend/public"
+rm -rf "$PUBLIC/assets"
+cp -R "$ROOT/frontend/dist/assets" "$PUBLIC/assets"
+cp "$ROOT/frontend/dist/favicon.ico" "$PUBLIC/favicon.ico"
+cp "$ROOT/frontend/dist/index.html" "$PUBLIC/app.html"
+
+echo "== Database (creates it the first time, then migrates; never seeds demo data)"
+(cd "$ROOT/backend" && bin/rails db:prepare)
+
+echo "== Restarting"
+if launchctl print "gui/$(id -u)/com.buckets.production" >/dev/null 2>&1; then
+  launchctl kickstart -k "gui/$(id -u)/com.buckets.production"
+  echo "Production restarted on http://localhost:${PORT:-3100}"
+else
+  echo "Not installed as a service yet: run bin/install-services (or bin/production-server to try it)."
+fi

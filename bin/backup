@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Backs up production: the database (pg_dump) and the uploaded receipt photos, to
+# ~/Backups/buckets, keeping the last 30 days. Run daily by launchd at 03:30.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+DEST="${BUCKETS_BACKUP_DIR:-$HOME/Backups/buckets}"
+KEEP_DAYS=30
+STAMP="$(date +%Y-%m-%d_%H%M)"
+export PATH="/opt/homebrew/bin:$PATH"
+
+mkdir -p "$DEST"
+pg_dump --format=custom --no-owner --file="$DEST/buckets-$STAMP.dump" buckets_production
+if [ -d "$ROOT/backend/storage_production" ]; then
+  tar -czf "$DEST/photos-$STAMP.tar.gz" -C "$ROOT/backend" storage_production
+fi
+
+# Only this script's own files, older than KEEP_DAYS.
+find "$DEST" -maxdepth 1 -type f \( -name 'buckets-*.dump' -o -name 'photos-*.tar.gz' \) -mtime +"$KEEP_DAYS" -delete
+
+echo "$(date '+%F %T') backup done: $(ls -1 "$DEST" | grep -c '^buckets-') database backups in $DEST"

@@ -15,6 +15,9 @@ module Api
           if params[:invite_code].present?
             household = Household.find_by(invite_code: Household.normalize_invite_code(params[:invite_code]))
             return render_error(:unprocessable_content, "invalid_invite_code", "Invite code not found") unless household
+          elsif !new_households_allowed?
+            return render_error(:forbidden, "registration_closed",
+                                "New accounts need an invite code from an existing household")
           end
 
           ActiveRecord::Base.transaction do
@@ -32,6 +35,12 @@ module Api
         end
 
         private
+
+        # ALLOW_NEW_HOUSEHOLDS=false: once your household exists, a public address
+        # (e.g. through ngrok) can't be used to create new ones; invite codes still work.
+        def new_households_allowed?
+          ENV.fetch("ALLOW_NEW_HOUSEHOLDS", "true") != "false"
+        end
 
         def default_household_name
           "#{params[:display_name].presence || 'My'}'s household"

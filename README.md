@@ -31,6 +31,25 @@ Demo data (development only): `cd backend && bin/rails db:reset` wipes the dev d
 
 Run the backend tests with `cd backend && bundle exec rspec`. Coverage is enforced (100% lines and branches); the HTML report lands in `backend/coverage/index.html`.
 
+## Production (on this Mac)
+
+Production runs next to development with its own databases (`buckets_production*`), its own receipt photos
+(`backend/storage_production/`) and settings in `backend/.env.production` (copy `.env.production.example`; git-ignores it).
+Rails serves the API and the built web app on one port, `http://localhost:3100`.
+
+```sh
+bin/deploy            # back up, build the web app, migrate, restart (first run creates the databases; never seeds demo data)
+bin/install-services  # start production at login and back up daily at 03:30 (launchd); --remove undoes it
+bin/backup            # database + receipt photos to ~/Backups/buckets, keeping 30 days
+bin/restore-check     # restores the latest backup into a throwaway database, counts it, removes it
+```
+
+After creating your household, set `ALLOW_NEW_HOUSEHOLDS=false` in `backend/.env.production` and run `bin/deploy`: the
+app is public through ngrok, and invite codes still work for people you invite.
+
+Restoring a backup for real replaces the production database; stop the service first
+(`launchctl bootout gui/$(id -u)/com.buckets.production`) and use `pg_restore --clean`.
+
 ## API (v1)
 
 Auth is JWT-based so web and a future iOS app share it:

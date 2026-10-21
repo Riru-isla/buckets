@@ -58,4 +58,9 @@ Rails.application.routes.draw do
       end
     end
   end
+
+  # The built web app (production): any other page is the app, its router takes over.
+  root "spa#index"
+  get "*path", to: "spa#index", format: false,
+               constraints: ->(request) { !request.path.start_with?("/api/", "/rails/") && request.format.html? }
 end

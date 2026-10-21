@@ -88,7 +88,8 @@ production:
   primary: &primary_production
     <<: *default
     database: buckets_production
-    username: buckets
+    # On the Mac: the local Postgres user (like development). On a server, set both.
+    username: <%= ENV["BUCKETS_DATABASE_USERNAME"] %>
     password: <%= ENV["BUCKETS_DATABASE_PASSWORD"] %>
   cache:
     <<: *primary_production

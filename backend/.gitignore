@@ -13,9 +13,15 @@
 !/tmp/storage/
 !/tmp/storage/.keep
 /public/assets
+# The built web app, copied in by bin/deploy
+/public/app.html
+/public/favicon.ico
+# Production's uploaded files (receipt photos)
+/storage_production/
 /config/master.key
 /config/credentials/*.key
 .env*
 !.env.example
+!.env.production.example
 coverage/
 /tmp/rspec_examples.txt

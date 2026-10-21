@@ -12,6 +12,13 @@
 # built with the app's own logic (repeating expenses, purchases, month close),
 # so analytics have something to show. Random amounts use a fixed seed: every
 # reset produces the same data.
+# Never in production: db:prepare would otherwise fill a new production database
+# with demo data. SEED_DEMO=1 overrides it (e.g. for a throwaway demo server).
+if Rails.env.production? && ENV["SEED_DEMO"] != "1"
+  puts "Skipping the demo seeds in production."
+  return
+end
+
 return unless Rails.env.development?
 
 PASSWORD = "password123".freeze

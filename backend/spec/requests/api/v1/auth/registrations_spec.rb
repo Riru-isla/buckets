@@ -33,6 +33,18 @@ RSpec.describe "POST /api/v1/auth/register" do
     expect(json["user"]).to include("role" => "member", "household_id" => household.id)
   end
 
+  it "can be closed to new households, still letting people join with an invite code" do
+    stub_const("ENV", ENV.to_h.merge("ALLOW_NEW_HOUSEHOLDS" => "false"))
+    household = create(:household, invite_code: "SMTH2345")
+
+    expect { post "/api/v1/auth/register", params: base, as: :json }.not_to change(Household, :count)
+    expect(response).to have_http_status(:forbidden)
+    expect(json.dig("error", "code")).to eq("registration_closed")
+
+    post "/api/v1/auth/register", params: base.merge(invite_code: "SMTH2345"), as: :json
+    expect(json["user"]).to include("household_id" => household.id)
+  end
+
   it "rejects unknown invite codes and creates nothing" do
     expect { post "/api/v1/auth/register", params: base.merge(invite_code: "NOPE0000"), as: :json }
       .not_to change { [ User.count, Household.count ] }

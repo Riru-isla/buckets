@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Proves the latest backup can be restored: loads it into a throwaway database
+# (buckets_restore_check), counts what's inside, and removes that copy again.
+# Production itself is not touched.
+set -euo pipefail
+
+DEST="${BUCKETS_BACKUP_DIR:-$HOME/Backups/buckets}"
+CHECK_DB=buckets_restore_check
+export PATH="/opt/homebrew/bin:$PATH"
+
+LATEST="$(ls -1t "$DEST"/buckets-*.dump 2>/dev/null | head -1)"
+[ -n "$LATEST" ] || { echo "No backups in $DEST" >&2; exit 1; }
+
+dropdb --if-exists "$CHECK_DB"
+createdb "$CHECK_DB"
+trap 'dropdb --if-exists "$CHECK_DB"' EXIT
+pg_restore --no-owner --dbname="$CHECK_DB" "$LATEST"
+
+echo "Restored $(basename "$LATEST") into a throwaway copy:"
+psql -qtA "$CHECK_DB" -c "select 'households: ' || count(*) from households
+  union all select 'expenses: ' || count(*) from expenses
+  union all select 'receipts: ' || count(*) from receipts
+  union all select 'savings movements: ' || count(*) from savings_movements"
+echo "The copy is removed again; production was not touched."
