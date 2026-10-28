@@ -5,6 +5,8 @@ module MonthSerializer
       year: month.starts_on.year,
       month: month.starts_on.month,
       starts_on: month.starts_on.iso8601,
+      # When it actually started (its paycheck arrived): may be before the 1st.
+      opened_on: month.opened_on.iso8601,
       ends_on: month.ends_on.iso8601,
       status: month.status,
       needs_closing: month.needs_closing?,

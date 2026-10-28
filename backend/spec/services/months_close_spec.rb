@@ -39,6 +39,34 @@ RSpec.describe Months::Close do
       expect(close(today: Date.new(2026, 10, 31)).starts_on).to eq(november_1st)
     end
 
+    it "starts the next month on the day its paycheck arrived, today by default" do
+      expect(october.opened_on).to eq(Date.new(2026, 10, 5)) # when the household started
+      expect(close.opened_on).to eq(november_1st)
+    end
+
+    it "starts the next month early, when its paycheck arrived before the 1st" do
+      november = close(today: Date.new(2026, 10, 29), paid_on: "2026-10-28")
+
+      expect(november).to have_attributes(starts_on: november_1st, opened_on: Date.new(2026, 10, 28))
+    end
+
+    it "dates leftovers the day the month is closed, at the latest its last day" do
+      close(today: Date.new(2026, 10, 28), leftovers: [ { bucket_id: day_to_day.id, action: "to_savings" } ])
+      expect(household.savings_movements.sole.occurred_on).to eq(Date.new(2026, 10, 28))
+    end
+
+    it "refuses paycheck dates in the future, before this month started, or that aren't dates" do
+      {
+        Date.new(2026, 10, 30) => "The paycheck date can't be in the future",
+        "2026-10-04" => "The paycheck date can't be before 5 October, when this month started",
+        "28/10/2026" => "The paycheck date must be a date like 2026-10-28"
+      }.each do |paid_on, message|
+        expect { close(today: Date.new(2026, 10, 29), paid_on: paid_on) }
+          .to raise_error(described_class::InvalidInstructions, message)
+      end
+      expect(october.reload).to be_open
+    end
+
     it "refuses to close a month twice" do
       close
       expect { described_class.call(october.reload) }.to raise_error(described_class::NotOpen)

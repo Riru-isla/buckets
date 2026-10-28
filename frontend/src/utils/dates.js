@@ -10,6 +10,15 @@ export function monthLabel({ year, month }) {
   return monthFormatter.format(Date.UTC(year, month - 1, 1))
 }
 
+// "November 2026 · since 28 Oct" when the month started (its paycheck arrived)
+// on another day than the 1st; just the month otherwise.
+export function periodLabel(month) {
+  const label = monthLabel(month)
+  return month.opened_on && month.opened_on !== month.starts_on
+    ? `${label} · since ${shortDate(month.opened_on)}`
+    : label
+}
+
 export function nextMonthName({ year, month }) {
   return monthNameFormatter.format(Date.UTC(year, month, 1))
 }

@@ -3,6 +3,7 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import CloseMonthView from '@/views/CloseMonthView.vue'
 import { useBudgetStore } from '@/stores/budget'
 import { useExpensesStore } from '@/stores/expenses'
+import { todayISO } from '@/utils/dates'
 import { allocation, sampleExpense, sampleMonth, testingPinia } from './helpers'
 
 const push = vi.fn()
@@ -128,6 +129,7 @@ describe('CloseMonthView', () => {
           { bucket_id: 43, action: 'to_savings' },
         ],
         move_expected_expense_ids: [],
+        paid_on: todayISO(),
         plan: emptyPlan,
       })
     })
@@ -150,6 +152,7 @@ describe('CloseMonthView', () => {
           { bucket_id: 43, action: 'to_savings' },
         ],
         move_expected_expense_ids: [],
+        paid_on: todayISO(),
         plan: emptyPlan,
       })
     })
@@ -328,9 +331,26 @@ describe('CloseMonthView', () => {
           { bucket_id: 43, action: 'carry_over' },
         ],
         move_expected_expense_ids: [],
+        paid_on: todayISO(),
         plan: { buckets: [{ bucket_id: 42, amount: '900.00' }], incomes: [], new_incomes: [] },
       })
       expect(push).toHaveBeenCalledWith('/')
+    })
+
+    it('starts the next month on the day its paycheck arrived', async () => {
+      const { wrapper, budget } = await toPlan()
+      const date = wrapper.get('.paycheck-date input')
+      expect(wrapper.get('.paycheck-date').text()).toContain('When did the paycheck for')
+      expect(date.attributes()).toMatchObject({ type: 'date', max: todayISO() })
+      expect(date.element.value).toBe(todayISO())
+
+      await date.setValue('2026-10-28')
+      await wrapper.get('.step-actions button:not(.secondary)').trigger('click')
+      await flushPromises()
+
+      expect(budget.closeMonth).toHaveBeenCalledWith(
+        expect.objectContaining({ paid_on: '2026-10-28' }),
+      )
     })
 
     it('stays on step 2 and shows errors when starting fails', async () => {

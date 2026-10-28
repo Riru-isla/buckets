@@ -22,8 +22,9 @@ module Months
     class NotOpen < StandardError; end
     class InvalidInstructions < StandardError; end
 
-    def self.call(month, today: Date.current, leftovers: [], move_expected_expense_ids: [], plan: {})
-      new(month, today, leftovers, move_expected_expense_ids, plan).call
+    # paid_on: when the next month's paycheck arrived, the day it starts (default today).
+    def self.call(month, today: Date.current, leftovers: [], move_expected_expense_ids: [], plan: {}, paid_on: nil)
+      new(month, today, leftovers, move_expected_expense_ids, plan, paid_on).call
     end
 
     # Runs the whole close and yields the would-be next month, then rolls
@@ -39,9 +40,10 @@ module Months
       result
     end
 
-    def initialize(month, today, leftovers, move_expected_expense_ids, plan)
+    def initialize(month, today, leftovers, move_expected_expense_ids, plan, paid_on)
       @month = month
       @today = today
+      @paid_on = paid_on.presence || today
       @leftovers = leftovers
       @move_ids = move_expected_expense_ids.map(&:to_i)
       @plan = plan
@@ -51,6 +53,7 @@ module Months
       raise NotOpen, "Month is already closed" unless @month.open?
 
       instructions = validated_instructions
+      paid_on = validated_paid_on
       to_move = expenses_to_move
 
       Month.transaction do
@@ -60,7 +63,7 @@ module Months
 
         move_to_savings(allocations)
         settle_purchases
-        next_month = Month.open_for!(@month.household, next_start)
+        next_month = Month.open_for!(@month.household, next_start, opened_on: paid_on)
         allocations.each { |allocation| carry(allocation, next_month) }
         to_move.each { |expense| expense.update!(month: next_month) }
         apply_plan(next_month)
@@ -89,6 +92,16 @@ module Months
 
     def next_start
       [ @month.starts_on.next_month, @today.beginning_of_month ].max
+    end
+
+    # A real date, not in the future, and not before this month started.
+    def validated_paid_on
+      day = @paid_on.is_a?(Date) ? @paid_on : Date.iso8601(@paid_on.to_s)
+      invalid!("The paycheck date can't be in the future") if day > @today
+      invalid!("The paycheck date can't be before #{@month.opened_on.strftime('%-d %B')}, when this month started") if day < @month.opened_on
+      day
+    rescue Date::Error
+      invalid!("The paycheck date must be a date like 2026-10-28")
     end
 
     def validated_instructions
@@ -124,7 +137,7 @@ module Months
         leftover = allocation.leftover_amount
         name = allocation.bucket.name
         SavingsMovement.record!(
-          household: @month.household, amount: leftover, occurred_on: @month.ends_on,
+          household: @month.household, amount: leftover, occurred_on: [ @month.ends_on, @today ].min,
           month: @month, bucket: allocation.bucket,
           kind: leftover.positive? ? :month_leftover : :overspending_cover,
           description: leftover.positive? ? "Leftover from #{name}, #{label}" : "Covered #{name} overspending, #{label}"

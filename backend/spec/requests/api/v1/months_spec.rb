@@ -133,8 +133,17 @@ describe "GET /" do
       end
 
       expect(response).to have_http_status(:ok)
-      expect(json["month"]).to include("starts_on" => "2026-11-01", "status" => "open", "total_allocated" => "2000.00")
+      expect(json["month"]).to include("starts_on" => "2026-11-01", "opened_on" => "2026-11-01", "status" => "open",
+                                       "total_allocated" => "2000.00")
       expect(october.reload).to be_closed
+    end
+
+    it "starts the new month on the day its paycheck arrived" do
+      travel_to Date.new(2026, 10, 29) do
+        post "/api/v1/months/#{october.id}/close", params: { paid_on: "2026-10-28" }, headers: auth_headers(user), as: :json
+      end
+
+      expect(json["month"]).to include("starts_on" => "2026-11-01", "opened_on" => "2026-10-28")
     end
 
     it "applies leftover decisions and moves chosen expected expenses" do

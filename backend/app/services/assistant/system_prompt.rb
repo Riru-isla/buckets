@@ -29,7 +29,9 @@ module Assistant
         Interest is not tracked: the total is what leaves the account.
 
         Today is #{@today.strftime('%-d %B %Y')}. The open month is #{month.starts_on.strftime('%B %Y')} \
-        (month_id #{month.id}; tools use it when month_id is left out). Amounts are \
+        (month_id #{month.id}; tools use it when month_id is left out), started on \
+        #{month.opened_on.strftime('%-d %B')} when its paycheck arrived: a month runs from one paycheck to the next. \
+        Amounts are \
         in the user's currency, #{@user.currency_symbol}: write them with the symbol after the number, like 1.234,56 #{@user.currency_symbol}.
 
         How to answer:

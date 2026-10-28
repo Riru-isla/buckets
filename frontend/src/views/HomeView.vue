@@ -5,7 +5,7 @@ import { useBudgetStore } from '@/stores/budget'
 import { useExpensesStore } from '@/stores/expenses'
 import { useSavingsStore } from '@/stores/savings'
 import { useAction } from '@/composables/useAction'
-import { monthLabel, nextMonthName } from '@/utils/dates'
+import { monthLabel, nextMonthName, periodLabel } from '@/utils/dates'
 import { bucketClass } from '@/utils/colors'
 import { isZero } from '@/utils/money'
 import BucketPanel from '@/components/BucketPanel.vue'
@@ -49,7 +49,7 @@ function onScroll() {
     <p v-if="error" class="form-error" role="alert">Couldn't load this month: {{ error }}</p>
     <template v-else-if="month">
       <header class="page-header">
-        <p class="eyebrow">{{ monthLabel(month) }}</p>
+        <p class="eyebrow">{{ periodLabel(month) }}</p>
         <h1><MoneyText :amount="month.left_to_spend" /> left</h1>
         <p class="muted">
           of <MoneyText :amount="month.total_allocated" /> in your buckets<template

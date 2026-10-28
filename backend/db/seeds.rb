@@ -37,7 +37,8 @@ partner = User.find_by(email: "demo.partner@example.test") ||
 # (still empty) month is moved there before anything is added to it.
 fresh = household.expenses.none? && household.months.one?
 if fresh
-  household.current_month.update!(starts_on: Date.current.beginning_of_month << HISTORY_MONTHS)
+  first = Date.current.beginning_of_month << HISTORY_MONTHS
+  household.current_month.update!(starts_on: first, opened_on: first)
 end
 
 # 3000 of income split into three buckets of 1000. The Savings bucket pays

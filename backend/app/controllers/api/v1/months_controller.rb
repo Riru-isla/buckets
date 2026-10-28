@@ -21,7 +21,8 @@ module Api
       rescue_from(::Months::Close::InvalidInstructions) { |e| render_error(:unprocessable_content, "invalid_close", e.message) }
 
       # POST /api/v1/months/:id/close  -> returns the newly opened month
-      #   { buckets: [{ bucket_id, action: carry_over|to_savings|none }],
+      #   { paid_on: when the next month's paycheck arrived (the day it starts; default today),
+      #     buckets: [{ bucket_id, action: carry_over|to_savings|none }],
       #     move_expected_expense_ids: [...],
       #     plan: { buckets: [{ bucket_id, amount }], incomes: [{ income_source_id, expected_amount }],
       #             new_incomes: [{ name, expected_amount }] } }
@@ -53,6 +54,7 @@ module Api
       def close_options
         plan = params.fetch(:plan, {})
         {
+          paid_on: params[:paid_on].presence,
           leftovers: list(params[:buckets], :bucket_id, :action),
           move_expected_expense_ids: Array(params[:move_expected_expense_ids]),
           plan: {

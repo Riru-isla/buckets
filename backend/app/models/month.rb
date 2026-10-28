@@ -10,17 +10,24 @@ class Month < ApplicationRecord
   enum :status, { open: 0, closed: 1 }, validate: true
 
   validates :starts_on, presence: true, uniqueness: { scope: :household_id }
+  validates :opened_on, presence: true
+
+  # Unless told otherwise, a month starts on its 1st.
+  before_validation { self.opened_on ||= starts_on }
   validate :starts_on_first_day_of_month
 
   scope :newest_first, -> { order(starts_on: :desc) }
 
+  # opened_on: the day it actually started (its paycheck arrived), which may be
+  # before the 1st; starts_on (always the 1st) names the month.
+  #
   # Creates the month and snapshots every active bucket's monthly amount and
   # every active income source's expected amount, and adds an *expected* copy
   # of every active recurring expense. Later edits to buckets or sources don't
   # rewrite history.
-  def self.open_for!(household, date = Date.current)
+  def self.open_for!(household, date = Date.current, opened_on: Date.current)
     transaction do
-      month = household.months.create!(starts_on: date.beginning_of_month)
+      month = household.months.create!(starts_on: date.beginning_of_month, opened_on: opened_on)
       household.buckets.active.find_each do |bucket|
         month.bucket_allocations.create!(bucket: bucket, amount: bucket.monthly_amount)
       end

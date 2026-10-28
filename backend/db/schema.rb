@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_21_135717) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_28_211156) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -183,6 +183,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_21_135717) do
     t.datetime "closed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.date "opened_on", null: false
     t.index ["household_id", "starts_on"], name: "index_months_on_household_id_and_starts_on", unique: true
     t.index ["household_id"], name: "index_months_on_household_id"
     t.index ["household_id"], name: "index_months_one_open_per_household", unique: true, where: "(status = 0)"

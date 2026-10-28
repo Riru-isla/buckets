@@ -5,7 +5,7 @@ import { useBudgetStore } from '@/stores/budget'
 import { useExpensesStore } from '@/stores/expenses'
 import { useAction } from '@/composables/useAction'
 import { bucketClass } from '@/utils/colors'
-import { monthLabel, nextMonthName } from '@/utils/dates'
+import { monthLabel, nextMonthName, todayISO } from '@/utils/dates'
 import { isNegative, isZero } from '@/utils/money'
 import MoneyText from '@/components/MoneyText.vue'
 import NextMonthPlan from '@/components/NextMonthPlan.vue'
@@ -83,6 +83,8 @@ const chosen = ref(null)
 const preview = ref(null)
 const savingsAfter = ref(null)
 const plan = reactive({ buckets: {}, incomes: {}, newIncomes: [] })
+// The next month starts when its paycheck arrived (it can be before the 1st).
+const paidOn = ref(todayISO())
 
 const existingSourceIds = computed(() => month.value.income_entries.map((e) => e.income_source_id))
 
@@ -101,7 +103,11 @@ function planPayload() {
 }
 
 async function refreshPreview() {
-  const result = await budget.previewClose({ ...chosen.value, plan: planPayload() })
+  const result = await budget.previewClose({
+    ...chosen.value,
+    paid_on: paidOn.value,
+    plan: planPayload(),
+  })
   preview.value = result.month
   savingsAfter.value = result.savings_balance
 }
@@ -158,7 +164,7 @@ function removeIncome(index) {
 }
 
 async function start() {
-  const payload = { ...chosen.value, plan: planPayload() }
+  const payload = { ...chosen.value, paid_on: paidOn.value, plan: planPayload() }
   if (await run(() => budget.closeMonth(payload))) router.push('/')
 }
 </script>
@@ -255,6 +261,11 @@ async function start() {
         @remove-income="removeIncome"
         @set-bucket="setBucket"
       />
+      <label class="card paycheck-date">
+        When did the paycheck for {{ monthLabel(preview) }} arrive?
+        <input v-model="paidOn" type="date" :min="month.opened_on" :max="todayISO()" />
+        <span class="muted small-text">{{ monthLabel(preview) }} starts that day.</span>
+      </label>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
       <div class="step-actions">
         <button type="button" class="secondary" @click="step = 'leftovers'">← Back</button>
