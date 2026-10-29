@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Makes production reachable from anywhere (e.g. your phone) through ngrok, at the
+# fixed address in NGROK_URL (backend/.env.production). Started at login by
+# launchd when NGROK_URL is set (bin/install-services). The app's own login
+# protects it; registration should be closed (ALLOW_NEW_HOUSEHOLDS=false).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ENV_FILE="$ROOT/backend/.env.production"
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+[ -f "$ENV_FILE" ] || { echo "Missing $ENV_FILE" >&2; exit 1; }
+set -a; source "$ENV_FILE"; set +a
+[ -n "${NGROK_URL:-}" ] || { echo "Set NGROK_URL (your ngrok domain) in $ENV_FILE" >&2; exit 1; }
+if [ "${ALLOW_NEW_HOUSEHOLDS:-true}" != "false" ]; then
+  echo "Refusing to open a public address while ALLOW_NEW_HOUSEHOLDS isn't false." >&2
+  exit 1
+fi
+
+exec ngrok http --url="$NGROK_URL" --log=stdout "${PORT:-3100}"

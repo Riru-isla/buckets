@@ -44,6 +44,10 @@ bin/backup            # database + receipt photos to ~/Backups/buckets, keeping 
 bin/restore-check     # restores the latest backup into a throwaway database, counts it, removes it
 ```
 
+To reach it from your phone: create an ngrok account, run `ngrok config add-authtoken <token>` once, put your free
+static domain in `backend/.env.production` as `NGROK_URL=…` and run `bin/install-services` again (it adds `bin/tunnel`,
+which refuses to start while new households are allowed).
+
 After creating your household, set `ALLOW_NEW_HOUSEHOLDS=false` in `backend/.env.production` and run `bin/deploy`: the
 app is public through ngrok, and invite codes still work for people you invite.
 

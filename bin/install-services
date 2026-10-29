@@ -2,13 +2,14 @@
 # Registers production as login services (launchd) for this macOS user:
 #   com.buckets.production  the app, started at login and restarted if it stops
 #   com.buckets.backup      bin/backup every day at 03:30 (or on waking, if asleep then)
-# bin/install-services --remove takes both out again (the app and backups stay).
+#   com.buckets.tunnel      bin/tunnel (ngrok), only when NGROK_URL is set in backend/.env.production
+# bin/install-services --remove takes them out again (the app and backups stay).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 AGENTS="$HOME/Library/LaunchAgents"
 DOMAIN="gui/$(id -u)"
-LABELS=(com.buckets.production com.buckets.backup)
+LABELS=(com.buckets.production com.buckets.backup com.buckets.tunnel)
 
 for label in "${LABELS[@]}"; do
   launchctl bootout "$DOMAIN/$label" 2>/dev/null || true
@@ -45,5 +46,25 @@ cat > "$AGENTS/com.buckets.backup.plist" <<PLIST
 </dict></plist>
 PLIST
 
-for label in "${LABELS[@]}"; do launchctl bootstrap "$DOMAIN" "$AGENTS/$label.plist"; done
+NGROK_URL="$(grep -E '^NGROK_URL=' "$ROOT/backend/.env.production" 2>/dev/null | cut -d= -f2- || true)"
+if [ -n "$NGROK_URL" ]; then
+  cat > "$AGENTS/com.buckets.tunnel.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.buckets.tunnel</string>
+  <key>ProgramArguments</key><array><string>$ROOT/bin/tunnel</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>$ROOT/backend/log/tunnel.log</string>
+  <key>StandardErrorPath</key><string>$ROOT/backend/log/tunnel.log</string>
+</dict></plist>
+PLIST
+fi
+
+for label in "${LABELS[@]}"; do
+  if [ -f "$AGENTS/$label.plist" ]; then launchctl bootstrap "$DOMAIN" "$AGENTS/$label.plist"; fi
+done
 echo "Installed. Production: http://localhost:3100 (log: backend/log/production.log)."
+if [ -n "$NGROK_URL" ]; then echo "Public address: https://$NGROK_URL (log: backend/log/tunnel.log)."; fi
