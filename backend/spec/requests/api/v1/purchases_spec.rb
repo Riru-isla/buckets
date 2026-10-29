@@ -105,6 +105,22 @@ RSpec.describe "/api/v1/purchases" do
     end
   end
 
+  describe "PATCH /:id (note)" do
+    it "writes, changes and clears the note, leaving the plan alone" do
+      iphone = create_iphone
+      note = "Price 1.200 €; the loan adds 100 € in fees.\nPaid off in December."
+
+      patch "/api/v1/purchases/#{iphone.id}", params: { note: "  #{note}  " }, headers: headers, as: :json
+      expect(json["purchase"]).to include("note" => note, "monthly_amount" => "200.00", "payments_left" => 5)
+
+      patch "/api/v1/purchases/#{iphone.id}", params: { note: "   " }, headers: headers, as: :json
+      expect(json.dig("purchase", "note")).to be_nil
+
+      patch "/api/v1/purchases/#{iphone.id}", params: { note: "x" * 501 }, headers: headers, as: :json
+      expect(json.dig("error", "details")).to include("note")
+    end
+  end
+
   describe "PATCH /:id" do
     it "changes the plan and its monthly payment" do
       iphone = create_iphone

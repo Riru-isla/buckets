@@ -1797,3 +1797,9 @@ button.link.muted-link {
 .prefill-note p {
   margin: 0;
 }
+
+.purchase-note {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

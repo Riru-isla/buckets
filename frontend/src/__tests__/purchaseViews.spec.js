@@ -446,6 +446,58 @@ describe('PurchaseView', () => {
     return { wrapper, purchases }
   }
 
+  describe('note', () => {
+    const note = (wrapper) => wrapper.get('[aria-labelledby="note-title"]')
+    const button = (wrapper, label) =>
+      note(wrapper)
+        .findAll('button')
+        .find((b) => b.text() === label)
+
+    it('shows the note as written, and edits it in place', async () => {
+      const { wrapper, purchases } = await mountDetail(
+        samplePurchase({ note: 'Price 1.200 €\nThe loan adds 100 €' }),
+      )
+      expect(note(wrapper).get('.purchase-note').text()).toBe('Price 1.200 €\nThe loan adds 100 €')
+
+      await button(wrapper, 'Edit').trigger('click')
+      const box = note(wrapper).get('textarea')
+      expect(box.element.value).toBe('Price 1.200 €\nThe loan adds 100 €')
+      await box.setValue('  Paid off in December  ')
+      await note(wrapper).get('form').trigger('submit')
+      await flushPromises()
+
+      expect(purchases.update).toHaveBeenCalledWith(1, { note: 'Paid off in December' })
+      expect(note(wrapper).find('form').exists()).toBe(false)
+    })
+
+    it('adds a note, removes it when saved empty, and can cancel', async () => {
+      const { wrapper, purchases } = await mountDetail(samplePurchase({ note: null }))
+      expect(note(wrapper).text()).toContain('No note yet.')
+
+      await button(wrapper, 'Add a note').trigger('click')
+      expect(note(wrapper).get('textarea').element.value).toBe('')
+      await button(wrapper, 'Cancel').trigger('click')
+      expect(note(wrapper).find('form').exists()).toBe(false)
+
+      await button(wrapper, 'Add a note').trigger('click')
+      await note(wrapper).get('textarea').setValue('   ')
+      await note(wrapper).get('form').trigger('submit')
+      await flushPromises()
+      expect(purchases.update).toHaveBeenCalledWith(1, { note: null })
+    })
+
+    it('keeps the note open and says why when saving fails', async () => {
+      const { wrapper, purchases } = await mountDetail(samplePurchase({ note: 'x' }))
+      purchases.update.mockRejectedValue(new Error('Note is too long'))
+      await button(wrapper, 'Edit').trigger('click')
+      await note(wrapper).get('form').trigger('submit')
+      await flushPromises()
+
+      expect(note(wrapper).get('[role="alert"]').text()).toBe('Note is too long')
+      expect(note(wrapper).find('form').exists()).toBe(true)
+    })
+  })
+
   it('loads and shows the purchase with every payment', async () => {
     const { wrapper, purchases } = await mountDetail(samplePurchase({ note: 'For work' }))
     expect(purchases.fetch).toHaveBeenCalledWith(1)

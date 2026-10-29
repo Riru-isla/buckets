@@ -26,6 +26,10 @@ const savings = useSavingsStore()
 const loading = useAction()
 const action = useAction()
 const extra = useAction()
+const noting = useAction()
+// The note (e.g. the real price, what the loan costs) is edited in place.
+const editingNote = ref(false)
+const noteDraft = ref('')
 
 const purchase = computed(() => purchases.current)
 const extraAmount = ref('')
@@ -44,6 +48,19 @@ async function loadGoals() {
   } catch {
     // Paying from free savings or elsewhere still works.
   }
+}
+
+function startNote() {
+  noteDraft.value = purchase.value.note ?? ''
+  noting.error.value = ''
+  editingNote.value = true
+}
+
+// Saving it empty removes the note.
+async function saveNote() {
+  const note = noteDraft.value.trim() || null
+  if (await noting.run(() => purchases.update(purchase.value.id, { note })))
+    editingNote.value = false
 }
 
 function isoMonth(iso) {
@@ -104,8 +121,35 @@ async function remove() {
       <header class="page-header">
         <p class="eyebrow">{{ purchase.category_name }}</p>
         <h1>{{ purchase.name }}</h1>
-        <p v-if="purchase.note" class="muted">{{ purchase.note }}</p>
       </header>
+
+      <section class="card stack" aria-labelledby="note-title">
+        <div class="row-head">
+          <h2 id="note-title">Note</h2>
+          <button v-if="!editingNote" type="button" class="link" @click="startNote">
+            {{ purchase.note ? 'Edit' : 'Add a note' }}
+          </button>
+        </div>
+        <form v-if="editingNote" class="stack" @submit.prevent="saveNote">
+          <label for="purchase-note" class="visually-hidden">Note</label>
+          <textarea
+            id="purchase-note"
+            v-model="noteDraft"
+            rows="4"
+            maxlength="500"
+            placeholder="e.g. the real price, what the loan costs"
+          ></textarea>
+          <div class="goal-actions">
+            <button type="submit" class="small" :disabled="noting.busy.value">Save</button>
+            <button type="button" class="small secondary" @click="editingNote = false">
+              Cancel
+            </button>
+          </div>
+        </form>
+        <p v-else-if="purchase.note" class="purchase-note">{{ purchase.note }}</p>
+        <p v-else class="muted">No note yet.</p>
+        <p v-if="noting.error.value" class="form-error" role="alert">{{ noting.error.value }}</p>
+      </section>
 
       <section class="card" aria-label="Progress">
         <PurchaseProgress :purchase="purchase" />

@@ -22,6 +22,8 @@ class Purchase < ApplicationRecord
   validates :monthly_amount, numericality: { greater_than: 0, less_than: Archivable::MAX_AMOUNT }, allow_nil: true
   validates :started_on, presence: true
   validates :note, length: { maximum: 500 }
+  # Free text (e.g. the real price, what the loan costs); empty means no note.
+  normalizes :note, with: ->(note) { note.strip.presence }
   validates :bucket, presence: { message: "must be chosen for the monthly payment" }, if: :monthly_amount
   validates_same_household :category, :bucket
 
