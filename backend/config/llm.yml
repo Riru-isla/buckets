@@ -9,8 +9,10 @@
 # unless `requires_key: false` (local models). Keys come from the environment
 # (e.g. backend/.env, which git ignores) - never put them in this file.
 #
-# Change the order for a task with LLM_<TASK>_PROVIDERS, e.g.
-#   LLM_CHAT_PROVIDERS=local,claude
+# Every task tries the same order, LLM_PROVIDERS (local first: data stays on
+# this Mac unless the local model is unavailable), e.g.
+#   LLM_PROVIDERS=local,claude
+# One task can still be given its own order with LLM_<TASK>_PROVIDERS.
 # Configured providers outside that order can still be picked by hand in the
 # assistant (e.g. claude_sonnet, claude_haiku); the order stays as their fallback.
 
@@ -54,7 +56,7 @@ default: &default
       api_key: <%= ENV["OPENAI_API_KEY"] %>
       model: <%= ENV["OPENAI_MODEL"] %>
     # Local models (Ollama, LM Studio...): LOCAL_MODELS=a,b,c, or one with LOCAL_MODEL.
-    # The first is "local" (the one LLM_CHAT_PROVIDERS uses); the rest are local_2,
+    # The first is "local" (the one LLM_PROVIDERS uses); the rest are local_2,
     # local_3... and can be picked in the assistant.
 <% local_models = ENV.fetch("LOCAL_MODELS") { ENV["LOCAL_MODEL"].to_s }.split(",").map(&:strip).reject(&:empty?) %>
 <% local_models.each_with_index do |model, index| %>
@@ -70,13 +72,14 @@ default: &default
       # and Ollama answers one request at a time.
       timeout: <%= ENV.fetch("LOCAL_TIMEOUT", 300) %>
 <% end %>
+<% order = ENV.fetch("LLM_PROVIDERS", "local,claude,kimi,deepseek,gemini,openai") %>
   tasks:
     chat:
-      providers: <%= ENV.fetch("LLM_CHAT_PROVIDERS", "claude,kimi,deepseek,gemini,openai,local") %>
-    # Reading receipt photos: needs a model that sees images. Local first: the
-    # photo stays on this Mac unless the local model is unavailable.
+      providers: <%= ENV.fetch("LLM_CHAT_PROVIDERS", order) %>
+    # Reading receipt photos needs a model that sees images: one that can't
+    # rejects the photo and the next one is tried.
     receipt:
-      providers: <%= ENV.fetch("LLM_RECEIPT_PROVIDERS", "local,claude,gemini,openai") %>
+      providers: <%= ENV.fetch("LLM_RECEIPT_PROVIDERS", order) %>
 
 development:
   <<: *default

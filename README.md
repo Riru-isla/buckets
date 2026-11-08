@@ -137,8 +137,8 @@ signed-in household's data (`app/services/assistant/tools.rb`); it has no access
 that. Providers are tried in order, and the next one is used when one is down, rate limited or has a bad key. Only
 metadata (provider, model, latency, tokens, error) is logged in `llm_calls`, never questions or answers.
 
-- `LLM_RECEIPT_PROVIDERS` — order for reading receipt photos (default `local,claude,gemini,openai`): needs models that see images
-- `LLM_CHAT_PROVIDERS` — order to try (default `claude,kimi,deepseek,gemini,openai,local`); providers without a key/model are skipped
+- `LLM_PROVIDERS` — the order every AI task tries (default `local,claude,kimi,deepseek,gemini,openai`); providers without a key/model are skipped
+- `LLM_CHAT_PROVIDERS`, `LLM_RECEIPT_PROVIDERS` — optional: a different order for the assistant or for reading receipt photos (which needs models that see images)
 - `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` (default `claude-opus-5-5`), `CLAUDE_EFFORT` (`low\|medium\|high`, default `medium`)
 - `CLAUDE_SONNET_MODEL` (default `claude-sonnet-5-5`), `CLAUDE_HAIKU_MODEL` (default `claude-haiku-5-5`) — same key; not in the default order, but can be picked in the assistant
 - `KIMI_API_KEY`, `KIMI_MODEL`, `KIMI_BASE_URL` (default `https://api.moonshot.ai/v1`)
@@ -160,7 +160,7 @@ printf 'FROM qwen3.5:9b\nPARAMETER num_ctx 16384\n' > /tmp/Modelfile
 ollama create buckets-qwen35-9b -f /tmp/Modelfile   # same weights, no extra disk
 ```
 
-Then in `backend/.env`: `LOCAL_MODELS=buckets-qwen35-9b` (and `local` in `LLM_CHAT_PROVIDERS`). Its thinking comes
+Then in `backend/.env`: `LOCAL_MODELS=buckets-qwen35-9b` (and `local` in `LLM_PROVIDERS`). Its thinking comes
 back separately from the answer; `LOCAL_REASONING_EFFORT=none` turns it off, ~15× faster but in our tests it then
 skipped look-ups and invented numbers.
 
