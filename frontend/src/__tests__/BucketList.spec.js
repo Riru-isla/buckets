@@ -116,4 +116,34 @@ describe('BucketList', () => {
     const shares = wrapper.findAll('.share').map((s) => s.text().replace(/\s+/g, ' '))
     expect(shares).toEqual(['33% of income', '33% of income · incl. -50,00 € carried over'])
   })
+
+  it('chooses the bucket new receipts go to, among spending buckets', async () => {
+    const { wrapper, budget } = mountList()
+    const select = wrapper.get('#receipts-bucket')
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'No bucket (choose it when reviewing)',
+      'Day to day',
+    ])
+    expect(select.element.value).toBe('')
+
+    await select.setValue('42')
+    expect(budget.updateBucket).toHaveBeenCalledWith(42, { for_receipts: true })
+  })
+
+  it('can stop sending receipts to a bucket', async () => {
+    const month = sampleMonth()
+    month.allocations[1] = { ...month.allocations[1], for_receipts: true }
+    const { wrapper, budget } = mountList(month)
+    const select = wrapper.get('#receipts-bucket')
+    expect(select.element.value).toBe('42')
+
+    await select.setValue('')
+    expect(budget.updateBucket).toHaveBeenCalledWith(42, { for_receipts: false })
+  })
+
+  it('has no receipts choice without spending buckets', () => {
+    const month = sampleMonth()
+    const { wrapper } = mountList({ allocations: [month.allocations[0]] })
+    expect(wrapper.find('#receipts-bucket').exists()).toBe(false)
+  })
 })

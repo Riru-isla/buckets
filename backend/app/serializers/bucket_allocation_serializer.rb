@@ -12,6 +12,8 @@ module BucketAllocationSerializer
       bucket_name: allocation.bucket.name,
       kind: allocation.bucket.kind,
       bucket_color: allocation.bucket.color,
+      # New receipts go to this bucket.
+      for_receipts: allocation.bucket.for_receipts,
       # Includes carried_over (from last month's leftover or overspending).
       amount: Money.format(allocation.amount),
       carried_over: Money.format(allocation.carried_over),

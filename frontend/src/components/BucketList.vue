@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useBudgetStore } from '@/stores/budget'
 import { useAssistantStore } from '@/stores/assistant'
 import { useAction } from '@/composables/useAction'
@@ -23,6 +23,15 @@ const amount = ref('')
 const kind = ref('spending')
 // Bucket whose color swatches are open (one at a time).
 const pickingColorFor = ref(null)
+
+// New receipts go to one spending bucket (e.g. Day to day), never left to the AI.
+const spendingBuckets = computed(() => props.month.allocations.filter((a) => a.kind === 'spending'))
+const receiptsBucket = computed(() => props.month.allocations.find((a) => a.for_receipts) ?? null)
+
+async function chooseReceiptsBucket(value) {
+  if (value) await run(() => budget.updateBucket(Number(value), { for_receipts: true }))
+  else await run(() => budget.updateBucket(receiptsBucket.value.bucket_id, { for_receipts: false }))
+}
 
 async function changeColor(allocation, color) {
   pickingColorFor.value = null
@@ -134,6 +143,24 @@ async function add() {
       </li>
     </ul>
 
+    <div v-if="spendingBuckets.length" class="field receipts-bucket">
+      <label for="receipts-bucket" class="field-label">New receipts go to</label>
+      <select
+        id="receipts-bucket"
+        :value="receiptsBucket?.bucket_id ?? ''"
+        :disabled="busy"
+        @change="chooseReceiptsBucket($event.target.value)"
+      >
+        <option value="">No bucket (choose it when reviewing)</option>
+        <option v-for="a in spendingBuckets" :key="a.bucket_id" :value="a.bucket_id">
+          {{ a.bucket_name }}
+        </option>
+      </select>
+      <p class="muted small-text">
+        Unless that shop already has a bucket from an earlier expense: that one is used.
+      </p>
+    </div>
+
     <PrefillNote v-if="prefilled" save="Add bucket" />
     <form class="add-form" @submit.prevent="add">
       <input
@@ -157,3 +184,12 @@ async function add() {
     <p v-if="error" class="form-error" role="alert">{{ error }}</p>
   </section>
 </template>
+
+<style scoped>
+.receipts-bucket {
+  margin: 12px 0;
+}
+.receipts-bucket p {
+  margin: 0;
+}
+</style>

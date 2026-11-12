@@ -16,8 +16,10 @@ class Bucket < ApplicationRecord
 
   validates :monthly_amount, numericality: { greater_than_or_equal_to: 0, less_than: MAX_AMOUNT }
   validates :color, inclusion: { in: COLORS }
+  validate :receipts_need_spending, if: :for_receipts?
 
   before_validation :assign_color, on: :create
+  before_save :take_over_receipts, if: -> { for_receipts? && will_save_change_to_for_receipts? }
   after_create :allocate_in_current_month
 
   # Buckets are never hard-deleted so past months keep their history.
@@ -31,7 +33,7 @@ class Bucket < ApplicationRecord
     end
 
     transaction do
-      update!(archived_at: Time.current)
+      update!(archived_at: Time.current, for_receipts: false)
       month.bucket_allocations.where(bucket: self).destroy_all
       recurring_expenses.active.find_each(&:stop!)
     end
@@ -55,6 +57,16 @@ class Bucket < ApplicationRecord
   end
 
   private
+
+  # Receipts are day-to-day spending, never savings.
+  def receipts_need_spending
+    errors.add(:for_receipts, "must be a spending bucket") unless spending?
+  end
+
+  # Only one bucket receives new receipts: choosing this one unsets the other.
+  def take_over_receipts
+    household.buckets.where(for_receipts: true).where.not(id: id).update_all(for_receipts: false)
+  end
 
   # The first color no active bucket uses yet, cycling once all are taken.
   def assign_color

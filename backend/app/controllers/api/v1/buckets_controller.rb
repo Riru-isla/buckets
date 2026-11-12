@@ -20,7 +20,8 @@ module Api
         render json: { bucket: BucketSerializer.call(bucket) }, status: :created
       end
 
-      # PATCH /api/v1/buckets/:id { name, kind, monthly_amount, color, position, apply_to_current_month }
+      # PATCH /api/v1/buckets/:id { name, kind, monthly_amount, color, for_receipts, position, apply_to_current_month }
+      # for_receipts: true makes this the bucket new receipts go to (instead of any other).
       # apply_to_current_month (default true): also update this month's allocation.
       def update
         bucket = find_active_bucket
@@ -40,7 +41,7 @@ module Api
       private
 
       def bucket_params
-        params.permit(:name, :kind, :monthly_amount, :color)
+        params.permit(:name, :kind, :monthly_amount, :color, :for_receipts)
       end
 
       def find_bucket

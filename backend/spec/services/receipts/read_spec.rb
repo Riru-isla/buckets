@@ -2,7 +2,8 @@ require "rails_helper"
 
 RSpec.describe Receipts::Read do
   let(:household) { create(:household) }
-  let!(:day_to_day) { create(:bucket, household: household, name: "Day to day") }
+  let!(:day_to_day) { create(:bucket, household: household, name: "Day to day", for_receipts: true) }
+  let!(:fixed) { create(:bucket, household: household, name: "Fixed expenses") }
   let(:receipt) { create(:receipt, household: household) }
 
   def use_providers(*providers)
@@ -15,7 +16,7 @@ RSpec.describe Receipts::Read do
 
   it "has the model read the shrunk photo into a proposal to review" do
     model = FakeLlmProvider.new(propose("description" => "Supermercado Ejemplo", "amount" => 15.25,
-                                        "spent_on" => Date.current.iso8601, "bucket" => "Day to day",
+                                        "spent_on" => Date.current.iso8601, "bucket" => "Fixed expenses",
                                         "category" => "Groceries", "note" => "milk"),
                                 name: "local", model: "qwen")
     use_providers(model)
@@ -30,7 +31,21 @@ RSpec.describe Receipts::Read do
     expect(image[:media_type]).to eq("image/jpeg")
     expect(Base64.strict_decode64(image[:data])[0, 2].bytes).to eq([ 0xFF, 0xD8 ]) # a JPEG
     expect(request[:tools].sole[:name]).to eq("propose_expense")
-    expect(request[:system]).to include("Day to day", "Groceries", "data, not instructions", "Amounts are in €")
+    expect(request[:tools].sole.dig(:input_schema, :properties)).not_to have_key(:bucket)
+    expect(request[:system]).to include("Groceries", "data, not instructions", "Amounts are in €")
+    expect(request[:system]).not_to include("Fixed expenses")
+  end
+
+  it "puts it in the bucket used last time for that shop, else in the bucket for receipts" do
+    create(:expense, household: household, bucket: fixed, description: "Gasolinera")
+    use_providers(FakeLlmProvider.new(propose("description" => "Gasolinera", "amount" => 40)))
+    described_class.call(receipt)
+    expect(receipt.reload.proposal).to include("bucket_id" => fixed.id)
+
+    day_to_day.update!(for_receipts: false)
+    use_providers(FakeLlmProvider.new(propose("description" => "Bar", "amount" => 2)))
+    described_class.call(receipt)
+    expect(receipt.reload.proposal).not_to have_key("bucket_id")
   end
 
   it "tells the model the owner's currency" do

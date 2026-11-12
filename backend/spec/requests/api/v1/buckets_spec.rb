@@ -96,6 +96,11 @@ RSpec.describe "/api/v1/buckets" do
       expect(json.dig("error", "details")).to include("color")
     end
 
+    it "makes it the bucket for receipts" do
+      patch "/api/v1/buckets/#{bucket.id}", params: { for_receipts: true }, headers: headers, as: :json
+      expect(json["bucket"]).to include("for_receipts" => true)
+    end
+
     it "updates the position" do
       patch "/api/v1/buckets/#{bucket.id}", params: { position: 7 }, headers: headers, as: :json
       expect(json.dig("bucket", "position")).to eq(7)

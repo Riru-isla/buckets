@@ -137,6 +137,22 @@ RSpec.describe Bucket do
     end
   end
 
+  describe "for_receipts" do
+    it "is held by one bucket at a time, and only a spending one" do
+      first = create(:bucket, household: household, for_receipts: true)
+      second = create(:bucket, household: household)
+      other_household = create(:bucket, for_receipts: true)
+
+      second.update!(for_receipts: true)
+
+      expect(first.reload.for_receipts).to be(false)
+      expect(other_household.reload.for_receipts).to be(true)
+      savings = build(:bucket, :savings, household: household, for_receipts: true)
+      expect(savings).not_to be_valid
+      expect(savings.errors[:for_receipts]).to be_present
+    end
+  end
+
   describe "#archive!" do
     let!(:bucket) { create(:bucket, household: household) }
 
@@ -150,6 +166,12 @@ RSpec.describe Bucket do
       recurring = create(:recurring_expense, household: household, bucket: bucket)
       bucket.archive!
       expect(recurring.reload).not_to be_active
+    end
+
+    it "stops receiving receipts" do
+      bucket.update!(for_receipts: true)
+      bucket.archive!
+      expect(bucket.reload.for_receipts).to be(false)
     end
 
     it "soft-deletes and removes it from the current month only" do
