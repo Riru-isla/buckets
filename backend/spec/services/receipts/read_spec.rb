@@ -7,7 +7,7 @@ RSpec.describe Receipts::Read do
   let(:receipt) { create(:receipt, household: household) }
 
   def use_providers(*providers)
-    allow(Llm::Config).to receive(:providers_for).with(:receipt).and_return(providers)
+    allow(LlmKit.config).to receive(:providers_for).with(:receipt).and_return(providers)
   end
 
   def propose(input)
@@ -15,7 +15,7 @@ RSpec.describe Receipts::Read do
   end
 
   it "has the model read the shrunk photo into a proposal to review" do
-    model = FakeLlmProvider.new(propose("description" => "Supermercado Ejemplo", "amount" => 15.25,
+    model = LlmKit::Testing::FakeProvider.new(propose("description" => "Supermercado Ejemplo", "amount" => 15.25,
                                         "spent_on" => Date.current.iso8601, "bucket" => "Fixed expenses",
                                         "category" => "Groceries", "note" => "milk"),
                                 name: "local", model: "qwen")
@@ -38,19 +38,19 @@ RSpec.describe Receipts::Read do
 
   it "puts it in the bucket used last time for that shop, else in the bucket for receipts" do
     create(:expense, household: household, bucket: fixed, description: "Gasolinera")
-    use_providers(FakeLlmProvider.new(propose("description" => "Gasolinera", "amount" => 40)))
+    use_providers(LlmKit::Testing::FakeProvider.new(propose("description" => "Gasolinera", "amount" => 40)))
     described_class.call(receipt)
     expect(receipt.reload.proposal).to include("bucket_id" => fixed.id)
 
     day_to_day.update!(for_receipts: false)
-    use_providers(FakeLlmProvider.new(propose("description" => "Bar", "amount" => 2)))
+    use_providers(LlmKit::Testing::FakeProvider.new(propose("description" => "Bar", "amount" => 2)))
     described_class.call(receipt)
     expect(receipt.reload.proposal).not_to have_key("bucket_id")
   end
 
   it "tells the model the owner's currency" do
     create(:user, :owner, household: household, currency_symbol: "$")
-    model = FakeLlmProvider.new(propose("description" => "Bar", "amount" => 2))
+    model = LlmKit::Testing::FakeProvider.new(propose("description" => "Bar", "amount" => 2))
     use_providers(model)
 
     described_class.call(receipt)
@@ -59,7 +59,7 @@ RSpec.describe Receipts::Read do
   end
 
   it "accepts JSON written as text by models that don't call the tool" do
-    use_providers(FakeLlmProvider.new(llm_response("```json\n{\"description\": \"Bar\", \"amount\": 3.5}\n```")))
+    use_providers(LlmKit::Testing::FakeProvider.new(llm_response("```json\n{\"description\": \"Bar\", \"amount\": 3.5}\n```")))
     described_class.call(receipt)
     expect(receipt.reload.proposal).to include("description" => "Bar", "amount" => "3.50")
   end
@@ -67,7 +67,7 @@ RSpec.describe Receipts::Read do
   it "gives the model one chance to fix values the app refuses" do
     refused = llm_response(tool_calls: [ tool_call("propose_expense", { "description" => "Bar", "amount" => 0 }) ],
                            native: [ { type: :tool_use } ])
-    model = FakeLlmProvider.new(refused, propose("description" => "Bar", "amount" => 3.5))
+    model = LlmKit::Testing::FakeProvider.new(refused, propose("description" => "Bar", "amount" => 3.5))
     use_providers(model)
 
     described_class.call(receipt)
@@ -79,7 +79,7 @@ RSpec.describe Receipts::Read do
   end
 
   it "asks again in plain text when the refused answer wasn't a tool call" do
-    model = FakeLlmProvider.new(llm_response('{"description": "Bar", "amount": "lots"}'), propose("description" => "Bar", "amount" => 2))
+    model = LlmKit::Testing::FakeProvider.new(llm_response('{"description": "Bar", "amount": "lots"}'), propose("description" => "Bar", "amount" => 2))
     use_providers(model)
 
     described_class.call(receipt)
@@ -99,7 +99,7 @@ RSpec.describe Receipts::Read do
       [ llm_response(tool_calls: [ tool_call("propose_expense", "{bad json") ]) ] => "The model didn't propose an expense."
     }.each do |script, error|
       receipt.update!(status: :reading)
-      use_providers(FakeLlmProvider.new(*script, name: "local", model: "qwen"))
+      use_providers(LlmKit::Testing::FakeProvider.new(*script, name: "local", model: "qwen"))
       described_class.call(receipt)
       expect(receipt.reload).to have_attributes(status: "failed", error: error, proposal: nil, provider: "local")
     end
@@ -111,23 +111,23 @@ RSpec.describe Receipts::Read do
     expect(receipt.reload).to have_attributes(status: "failed", provider: nil,
                                               error: "No AI model could read it right now. Try again in a moment.")
 
-    use_providers(FakeLlmProvider.new(propose("description" => "x", "amount" => 1)))
+    use_providers(LlmKit::Testing::FakeProvider.new(propose("description" => "x", "amount" => 1)))
     allow(ImageProcessing::MiniMagick).to receive(:source).and_raise(MiniMagick::Error, "not an image")
     described_class.call(receipt)
     expect(receipt.reload).to have_attributes(status: "failed", error: "not an image")
   end
 
   it "says to try again when every model is down, keeping the details out of it" do
-    use_providers(FakeLlmProvider.new(Llm::ProviderUnavailable.new("local: Net::ReadTimeout"), name: "local"))
+    use_providers(LlmKit::Testing::FakeProvider.new(LlmKit::ProviderUnavailable.new("local: Net::ReadTimeout"), name: "local"))
     described_class.call(receipt)
     expect(receipt.reload).to have_attributes(status: "failed", error: "No AI model could read it right now. Try again in a moment.")
     expect(LlmCall.sole.error).to eq("local: Net::ReadTimeout")
   end
 
   it "asks a chosen model first" do
-    claude = FakeLlmProvider.new(propose("description" => "Bar", "amount" => 2), name: "claude")
-    use_providers(FakeLlmProvider.new(name: "local"))
-    allow(Llm::Config).to receive(:provider).with("claude").and_return(claude)
+    claude = LlmKit::Testing::FakeProvider.new(propose("description" => "Bar", "amount" => 2), name: "claude")
+    use_providers(LlmKit::Testing::FakeProvider.new(name: "local"))
+    allow(LlmKit.config).to receive(:provider).with("claude").and_return(claude)
 
     described_class.call(receipt, provider: "claude")
 

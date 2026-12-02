@@ -7,14 +7,14 @@ module Api
       rate_limit to: 20, within: 1.minute, by: -> { current_user.id }, only: :chat,
                  with: -> { render_rate_limited }
 
-      rescue_from(Llm::NotConfigured) do
+      rescue_from(LlmKit::NotConfigured) do
         render_error(:service_unavailable, "ai_not_configured",
                      "The assistant isn't set up yet: add an AI provider key (e.g. ANTHROPIC_API_KEY) to the backend.")
       end
-      rescue_from(Llm::AllProvidersFailed) do
+      rescue_from(LlmKit::AllProvidersFailed) do
         render_error(:service_unavailable, "ai_unavailable", "The assistant is unavailable right now. Try again in a moment.")
       end
-      rescue_from(Llm::UnknownProvider) do
+      rescue_from(LlmKit::UnknownProvider) do
         render_error(:unprocessable_content, "invalid_provider", "That AI model isn't available. Pick another one.")
       end
 
@@ -22,7 +22,7 @@ module Api
       # -> { providers: [{ name, model }] } the AI providers that can be picked: the
       #    fallback order ("Auto") first, then other configured ones
       def providers
-        render json: { providers: Llm::Config.choices_for(:chat).map { { name: it.name, model: it.model } } }
+        render json: { providers: LlmKit.config.choices_for(:chat).map { { name: it.name, model: it.model } } }
       end
 
       # POST /api/v1/assistant/chat

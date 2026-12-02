@@ -28,11 +28,11 @@ RSpec.describe "POST /api/v1/assistant/chat" do
   end
 
   def use_providers(*providers)
-    allow(Llm::Config).to receive(:providers_for).with(:chat).and_return(providers)
+    allow(LlmKit.config).to receive(:providers_for).with(:chat).and_return(providers)
   end
 
   it "answers the question with the household's data" do
-    use_providers(FakeLlmProvider.new(llm_response("500 €", model: "claude-opus-5-5"), name: "claude"))
+    use_providers(LlmKit::Testing::FakeProvider.new(llm_response("500 €", model: "claude-opus-5-5"), name: "claude"))
 
     ask([ *question, { role: "assistant", content: "Which month?" }, { role: "user", content: "This one" } ])
 
@@ -43,7 +43,7 @@ RSpec.describe "POST /api/v1/assistant/chat" do
 
   it "returns the form to open prefilled when the assistant fills one in" do
     create(:bucket, household: household, name: "Savings")
-    use_providers(FakeLlmProvider.new(
+    use_providers(LlmKit::Testing::FakeProvider.new(
       llm_response(tool_calls: [ tool_call("prefill_purchase_form", { "name" => "Xbox", "total_amount" => 1500,
                                                                        "monthly_amount" => 100, "bucket" => "savings" }) ]),
       llm_response("I've filled in the form: check it and click Save.")
@@ -57,7 +57,7 @@ RSpec.describe "POST /api/v1/assistant/chat" do
   end
 
   it "asks the chosen provider first, and refuses unknown ones" do
-    use_providers(FakeLlmProvider.new(name: "claude"), FakeLlmProvider.new(llm_response("Hola"), name: "kimi"))
+    use_providers(LlmKit::Testing::FakeProvider.new(name: "claude"), LlmKit::Testing::FakeProvider.new(llm_response("Hola"), name: "kimi"))
 
     post "/api/v1/assistant/chat", params: { messages: question, provider: "kimi" }, headers: headers, as: :json
     expect(json.dig("reply", "provider")).to eq("kimi")
@@ -96,11 +96,11 @@ RSpec.describe "POST /api/v1/assistant/chat" do
     ask
     expect([ response.status, json.dig("error", "code") ]).to eq([ 503, "ai_not_configured" ])
 
-    use_providers(FakeLlmProvider.new(Llm::ProviderUnavailable.new("down")))
+    use_providers(LlmKit::Testing::FakeProvider.new(LlmKit::ProviderUnavailable.new("down")))
     ask
     expect([ response.status, json.dig("error", "code") ]).to eq([ 503, "ai_unavailable" ])
 
-    use_providers(FakeLlmProvider.new(Llm::RequestRejected.new("bad")))
+    use_providers(LlmKit::Testing::FakeProvider.new(LlmKit::RequestRejected.new("bad")))
     ask
     expect([ response.status, json.dig("error", "code") ]).to eq([ 503, "ai_unavailable" ])
   end

@@ -1,3 +1,10 @@
+GIT
+  remote: https://github.com/Riru-isla/llm_kit.git
+  revision: 8d59743ad002c5706fc32a832824bb85213f7fcd
+  tag: v0.1.0
+  specs:
+    llm_kit (0.1.0)
+
 GEM
   remote: https://rubygems.org/
   specs:
@@ -386,6 +393,7 @@ DEPENDENCIES
   factory_bot_rails
   image_processing (~> 1.2)
   jwt (~> 3.3)
+  llm_kit!
   pg (~> 1.1)
   puma (>= 5.0)
   rails (~> 8.1.3)

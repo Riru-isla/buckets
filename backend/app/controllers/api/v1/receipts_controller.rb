@@ -43,7 +43,7 @@ module Api
         end
 
         provider = params[:provider].presence&.to_s
-        if provider && !Llm::Config.provider(provider)
+        if provider && !LlmKit.config.provider(provider)
           return render_error(:unprocessable_content, "invalid_provider", "That AI model isn't available. Pick another one.")
         end
 

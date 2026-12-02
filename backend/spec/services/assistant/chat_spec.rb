@@ -8,8 +8,8 @@ RSpec.describe Assistant::Chat do
   end
 
   def ask(*script)
-    provider = FakeLlmProvider.new(*script, name: "claude")
-    allow(Llm::Config).to receive(:providers_for).with(:chat).and_return([ provider ])
+    provider = LlmKit::Testing::FakeProvider.new(*script, name: "claude")
+    allow(LlmKit.config).to receive(:providers_for).with(:chat).and_return([ provider ])
     [ described_class.call(household: household, user: user, history: history), provider ]
   end
 
@@ -51,9 +51,9 @@ RSpec.describe Assistant::Chat do
   end
 
   it "asks the chosen provider first" do
-    claude = FakeLlmProvider.new(name: "claude")
-    gemini = FakeLlmProvider.new(llm_response("Hola"), name: "gemini")
-    allow(Llm::Config).to receive(:providers_for).with(:chat).and_return([ claude, gemini ])
+    claude = LlmKit::Testing::FakeProvider.new(name: "claude")
+    gemini = LlmKit::Testing::FakeProvider.new(llm_response("Hola"), name: "gemini")
+    allow(LlmKit.config).to receive(:providers_for).with(:chat).and_return([ claude, gemini ])
 
     reply = described_class.call(household: household, user: user, history: history, provider: "gemini")
 
@@ -74,12 +74,12 @@ RSpec.describe Assistant::Chat do
   end
 
   it "forgets a prefill from a provider that failed halfway" do
-    claude = FakeLlmProvider.new(
+    claude = LlmKit::Testing::FakeProvider.new(
       llm_response(tool_calls: [ tool_call("prefill_purchase_form", { "name" => "Xbox", "total_amount" => 1500 }) ]),
-      Llm::ProviderUnavailable.new("down"), name: "claude"
+      LlmKit::ProviderUnavailable.new("down"), name: "claude"
     )
-    gemini = FakeLlmProvider.new(llm_response("Which purchase?"), name: "gemini")
-    allow(Llm::Config).to receive(:providers_for).with(:chat).and_return([ claude, gemini ])
+    gemini = LlmKit::Testing::FakeProvider.new(llm_response("Which purchase?"), name: "gemini")
+    allow(LlmKit.config).to receive(:providers_for).with(:chat).and_return([ claude, gemini ])
 
     reply = described_class.call(household: household, user: user, history: history)
 

@@ -40,15 +40,15 @@ module Receipts
     def call
       image = photo_for_model
       proposal, llm = nil
-      Llm::Client.new(task: :receipt, household: @household, prefer: @provider).run do |provider|
+      LlmKit::Client.new(task: :receipt, prefer: @provider, context: @household).run do |provider|
         llm = provider
         proposal = propose(provider, image)
       end
       @receipt.update!(status: :to_review, proposal: proposal, provider: llm.name, model: llm.model, error: nil)
-    rescue Llm::AllProvidersFailed, Llm::NotConfigured
+    rescue LlmKit::AllProvidersFailed, LlmKit::NotConfigured
       # The details (timeouts, credit...) are in llm_calls; the user needs what to do.
       fail!("No AI model could read it right now. Try again in a moment.", llm)
-    rescue Unreadable, Llm::Error, MiniMagick::Error => e
+    rescue Unreadable, LlmKit::Error, MiniMagick::Error => e
       fail!(e.message, llm)
     end
 

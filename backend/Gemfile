@@ -57,4 +57,8 @@ group :test do
   gem "simplecov", require: false
 end
 
+# The AI layer, local models first: our own gem, extracted from this app's former
+# Llm services (https://github.com/Riru-isla/llm_kit). Claude providers need the
+# anthropic gem, which llm_kit loads only when one is configured.
+gem "llm_kit", github: "Riru-isla/llm_kit", tag: "v0.1.0"
 gem "anthropic", "~> 1.80"
