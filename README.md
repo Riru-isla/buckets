@@ -1,8 +1,84 @@
 # Buckets
 
-AI-assisted conversational budgeting app. Split your monthly income into buckets
-(e.g. savings / fixed expenses / day-to-day), track what's left in each, and decide
-what to do with surpluses at month end.
+A household budgeting app with an AI assistant that answers questions about your money and fills in forms for you, but never saves anything itself.
+
+Buckets splits each month's income into buckets (fixed expenses, day to day, savings), tracks what's left in each
+one, and asks what to do with the leftovers when the month closes. It's built for a household sharing one budget:
+a partner joins with an invite code. The AI part is the interesting bit. It's a tool-calling assistant whose
+guardrails live in code rather than in the prompt: read-only tools scoped to your household, changes only through
+forms you confirm, one client that falls back from a local Ollama model across five cloud providers, and
+metadata-only logging.
+
+**Stack:** Rails 8 (API-only) · PostgreSQL · Solid Queue · Vue 3 + Vite + Pinia · [llm_kit](https://github.com/Riru-isla/llm_kit) (Anthropic SDK + any OpenAI-compatible API) · Ollama
+
+## Screenshots
+
+> Placeholders: the images below aren't in the repo yet.
+
+| | |
+|---|---|
+| ![Dashboard](docs/images/dashboard.png) | ![Assistant pre-filling a form](docs/images/assistant-prefill.png) |
+| `docs/images/dashboard.png`: the current month's buckets | `docs/images/assistant-prefill.png`: the assistant opens a filled-in form |
+| ![Receipt review](docs/images/receipt-review.png) | ![Assistant answering](docs/images/assistant-answer.png) |
+| `docs/images/receipt-review.png`: a receipt read by a model, waiting for review | `docs/images/assistant-answer.png`: an answer built from tool look-ups |
+
+## AI assistant
+
+```mermaid
+flowchart LR
+  U[User] -->|question| A[Assistant]
+  A -->|tool calls, up to 5 rounds| T["Read-only tools<br/>(signed-in household only)"]
+  T --> DB[(PostgreSQL)]
+  A --> L["LLM client<br/>(fallback chain)"]
+  L --> P1["Local model<br/>(Ollama)"]
+  L -.->|down, rate limited<br/>or rejected| P2[Claude]
+  L -.-> P3["Kimi · DeepSeek<br/>Gemini · OpenAI"]
+  L --> M[("llm_calls<br/>metadata only")]
+  A -->|answer + optional prefill| F[Pre-filled app form]
+  F -->|user clicks Save| S["REST API<br/>(normal validation)"]
+```
+
+- **Tools are read-only and scoped to your household.** The model can call 12 tools
+  ([`tools.rb`](backend/app/services/assistant/tools.rb)): months, insights, expenses, overview, savings and purchases,
+  plus form pre-fill and a guided setup plan. Every query goes through the signed-in household, so other ids come back
+  as "not found". Code enforces the limits: an allowlist of tools, input checked against each tool's schema (unknown
+  keys and bad types are rejected), results capped in size, and at most 5 tool rounds per question.
+- **The assistant pre-fills, the user saves.** Pre-fill tools return values, not records. The app opens its own form
+  (expense, repeating expense, purchase, income, bucket) with those values, and nothing is saved until the user clicks.
+  For a guided setup ("I earn 3000, rent is 650…"), it plans income, then buckets, then repeating expenses, and the app
+  opens each form in turn to save or skip.
+- **Providers fall back in order, and each task can have its own list.** The provider layer is
+  [llm_kit](https://github.com/Riru-isla/llm_kit), a gem I extracted from this app to share with other projects.
+  Its client has two adapters (the Anthropic SDK, and any OpenAI-compatible API over plain `Net::HTTP`) and works
+  through `LLM_PROVIDERS`, local model first by default. Unconfigured
+  providers are skipped. If one is down, times out, is rate limited, rejects the request or has a bad key, the whole
+  question starts again on the next one. `LLM_CHAT_PROVIDERS` and `LLM_RECEIPT_PROVIDERS` override the order per task,
+  and users can choose a model to ask first. You add providers in [`config/llm.yml`](backend/config/llm.yml), not in code.
+- **Receipts are read in the background and always reviewed.** A photo is resized and sent to a vision model by a
+  background job. The model must call a single `propose_expense` tool, and its values go through the same validation as
+  the expense form, with one retry if they're refused. The model never picks the bucket. The proposal waits in
+  *to review* until the user accepts, edits, rejects or re-reads it with another model. The prompt treats receipt text
+  as data, not instructions.
+- **Rate limited.** Each user gets 20 assistant questions a minute and 30 receipt uploads or re-reads a minute.
+- **Only metadata is logged.** Each provider call writes a row to `llm_calls` with the provider, model, status,
+  latency, tokens and error. Questions and answers are never logged. `content` params are filtered from the Rails log.
+  For reviewing answer quality, there's an opt-in, development-only transcript (`LLM_TRANSCRIPTS=1`).
+- **Local models via Ollama.** Tested with `qwen3.5:9b` on a 16 GB Mac. One gotcha: Ollama's default 4096-token context
+  silently drops the start of the conversation once the prompt, tool definitions and tool results fill it. A Modelfile
+  variant with `num_ctx 16384` fixes it ([setup below](#environment-variables)). With the local model first, data
+  leaves the machine only when the chain falls back to a cloud provider.
+
+## Tech and engineering practices
+
+- **100% line and branch coverage enforced:** SimpleCov fails the backend RSpec suite below 100%. Tests never call a
+  real AI API: they use fake providers and fixed test config. The frontend has Vitest component tests.
+- **JWT auth with rotating refresh tokens:** access tokens are 15-minute JWTs. Refresh tokens are opaque, last 30 days,
+  rotate on every use, and only their SHA-256 digest is stored. Login and registration are rate limited.
+- **Versioned REST API** under `/api/v1` with one error envelope, built so a future iOS app can share it.
+  Full reference: [docs/API.md](docs/API.md).
+- **Backups you can restore:** `bin/backup` runs daily via launchd and saves `pg_dump` plus receipt photos, keeping
+  30 days. `bin/restore-check` restores the latest backup into a throwaway database, counts what's in it, and drops it.
+- **Static checks:** RuboCop, Brakeman and bundler-audit.
 
 ## Structure
 
@@ -12,7 +88,7 @@ what to do with surpluses at month end.
 | `frontend/` | Vue 3 + Vite + Pinia + Vue Router       | 5173 |
 
 The API is versioned under `/api/v1` so a future iOS app can consume it too.
-In development, Vite proxies `/api` to the Rails server.
+In development, Vite proxies `/api` to the Rails server. See [docs/API.md](docs/API.md) for every endpoint.
 
 ## Getting started
 
@@ -31,7 +107,7 @@ Demo data (development only): `cd backend && bin/rails db:reset` wipes the dev d
 
 Run the backend tests with `cd backend && bundle exec rspec`. Coverage is enforced (100% lines and branches); the HTML report lands in `backend/coverage/index.html`.
 
-## Production (on this Mac)
+## Production (self-hosted on a Mac)
 
 Production runs next to development with its own databases (`buckets_production*`), its own receipt photos
 (`backend/storage_production/`) and settings in `backend/.env.production` (copy `.env.production.example`; git-ignores it).
@@ -54,71 +130,6 @@ app is public through ngrok, and invite codes still work for people you invite.
 Restoring a backup for real replaces the production database; stop the service first
 (`launchctl bootout gui/$(id -u)/com.buckets.production`) and use `pg_restore --clean`.
 
-## API (v1)
-
-Auth is JWT-based so web and a future iOS app share it:
-
-- Access token: JWT, 15 min, sent as `Authorization: Bearer <token>`
-- Refresh token: opaque, 30 days, rotated on every use (only a hash is stored)
-
-| Method | Path | Auth | Notes |
-|---|---|---|---|
-| POST | `/api/v1/auth/register` | – | `email, password, display_name` + `household_name` (new household, owner) **or** `invite_code` (join, member) |
-| POST | `/api/v1/auth/login` | – | `email, password` |
-| POST | `/api/v1/auth/refresh` | – | `refresh_token` → new token pair |
-| DELETE | `/api/v1/auth/logout` | ✓ | `refresh_token` → revoked |
-| GET/PATCH | `/api/v1/me` | ✓ | `display_name`, `currency_symbol` (€ £ $ ¥) |
-| GET/PATCH | `/api/v1/household` | ✓ | rename is owner-only; invite code only visible to owner |
-| POST | `/api/v1/household/invite_code` | owner | regenerates the invite code |
-| GET | `/api/v1/months` | ✓ | household months, newest first |
-| GET | `/api/v1/months/current` | ✓ | open month + allocations; `needs_closing` once the calendar moves on |
-| GET | `/api/v1/months/:id` | ✓ | |
-| POST | `/api/v1/months/:id/close` | ✓ | closes it and returns the newly opened month (skipped months are not created) |
-| PATCH | `/api/v1/months/:month_id/allocations/:id` | ✓ | `amount` — adjust one bucket for that month only |
-| GET/POST | `/api/v1/buckets` | ✓ | `name, kind (spending\|savings), monthly_amount, color`; new buckets are allocated in the open month and get the next free color |
-| GET/PATCH | `/api/v1/buckets/:id` | ✓ | also `position`; `apply_to_current_month` (default true) |
-| DELETE | `/api/v1/buckets/:id` | ✓ | archives (soft delete), history is kept |
-| GET/POST | `/api/v1/income_sources` | ✓ | `name, expected_amount`; new sources are added to the open month |
-| GET/PATCH | `/api/v1/income_sources/:id` | ✓ | also `position`; `apply_to_current_month` (default true) |
-| DELETE | `/api/v1/income_sources/:id` | ✓ | archives; keeps this month's entry if money was already received |
-| PATCH | `/api/v1/months/:month_id/income_entries/:id` | ✓ | `real_amount` (null = not received yet), `expected_amount` (this month only) |
-| GET/POST | `/api/v1/categories` | ✓ | households start with a default set; one category per expense |
-| PATCH/DELETE | `/api/v1/categories/:id` | ✓ | rename/reorder; delete archives |
-| GET/POST | `/api/v1/tags` | ✓ | `{ id, name, expenses_count }`, most used first |
-| PATCH/DELETE | `/api/v1/tags/:id` | ✓ | rename everywhere (merges into an existing name); delete removes it from every expense |
-| GET | `/api/v1/tags/:id/expenses` | ✓ | every expense with the tag, all months, newest first |
-| GET | `/api/v1/expenses` | ✓ | open month by default; filters `month_id, bucket_id, category_id, status, tag` |
-| POST | `/api/v1/expenses` | ✓ | `bucket_id, category_id, description, amount, status (confirmed\|expected), spent_on, note, tags[], repeats_monthly` |
-| GET/PATCH/DELETE | `/api/v1/expenses/:id` | ✓ | only while the month is open |
-| POST | `/api/v1/expenses/:id/confirm` | ✓ | mark an expected expense as paid (`amount`, `spent_on` optional) |
-| GET | `/api/v1/expenses/suggestion?description=` | ✓ | bucket/category/tags used last time for that description |
-| GET/PATCH/DELETE | `/api/v1/recurring_expenses(/:id)` | ✓ | monthly repeats; each new month gets an *expected* copy; delete stops repeating |
-| GET | `/api/v1/savings` | ✓ | savings fund: `balance`, `set_aside` (in goals), `free`, `goals`, history |
-| POST | `/api/v1/savings/movements` | ✓ | `kind: deposit\|withdrawal, amount, description, savings_goal_id` (into/out of a goal; without one, free savings) |
-| POST | `/api/v1/savings/goals` | ✓ | `name, amount` (set aside now, from free savings), `target_amount` (optional); returns the fund |
-| POST | `/api/v1/savings/goals/:id/move` | ✓ | `direction: add\|remove, amount` (positive): moves money from free savings into the goal or back out; the balance doesn't change |
-| PATCH/DELETE | `/api/v1/savings/goals/:id` | ✓ | change what's set aside, the target or name; delete archives it and releases its money |
-| GET | `/api/v1/insights[?month_id=]` | ✓ | a month vs the previous one and the usual (paid expenses only): totals, buckets, categories with trend, what changed and why, tags, month-by-month |
-| GET/POST | `/api/v1/purchases` | ✓ | big things paid outright or in parts: `name, category_id, total_amount, monthly_amount, bucket_id, upfront{amount, source}, first_payment` |
-| GET/PATCH/DELETE | `/api/v1/purchases/:id` | ✓ | with every payment; delete only while nothing is paid |
-| POST | `/api/v1/purchases/:id/payments` | ✓ | extra payment from savings or elsewhere |
-| GET | `/api/v1/purchases/:id/simulation?extra=` | ✓ | what an extra payment would change |
-| GET | `/api/v1/receipts` | ✓ | receipt photos, newest first: `status` (reading, to_review, accepted, rejected, failed), `proposal` (expense values the model read), `model`, `error` |
-| POST | `/api/v1/receipts` | ✓ | multipart `photo` (image, ≤ 15 MB) → `202`; an AI model reads it in the background (task `receipt`) |
-| GET | `/api/v1/receipts/:id(/photo)` | ✓ | one receipt; `/photo` serves the image (only with the login) |
-| POST | `/api/v1/receipts/:id/read` | ✓ | read again (to review or failed), optional `provider` to use another model → `202` |
-| POST | `/api/v1/receipts/:id/reject` | ✓ | discards the proposal; deleted with its photo after 7 days (`deleted_on`), daily job; accepting is `POST /api/v1/expenses` with `receipt_id` |
-| POST | `/api/v1/receipts/:id/restore` | ✓ | undoes a rejection (back to review) |
-| DELETE | `/api/v1/receipts/:id` | ✓ | deletes a rejected receipt and its photo now; accepted receipts are deleted with their expense |
-| GET | `/api/v1/assistant/providers` | ✓ | `{ providers: [{ name, model }] }`: the AI providers that can be picked: the fallback order first, then other configured ones |
-| POST | `/api/v1/assistant/chat` | ✓ | `messages: [{role: user\|assistant, content}]` (1–20, alternating, ending with the question), optional `provider` asked first (others stay as fallbacks; `422 invalid_provider` if unknown) → `{ reply: { text, provider, model, action } }` (`action`: null, or `{ type: "prefill", form, path, values }` for the app to open that form filled in; the user always saves); 20 questions/minute per user; `503 ai_not_configured\|ai_unavailable` |
-
-The month payload includes `expected_income`, `real_income`, `total_allocated` and `unallocated` (expected income − allocations), plus `total_spent`, `total_expected_expenses` and `left_to_spend`. Each allocation has `spent`, `expected`, `remaining` and `free` (remaining minus still-expected expenses).
-
-Amounts are sent and returned as strings with 2 decimals (`"1000.00"`).
-
-Errors always look like `{ "error": { "code", "message", "details"? } }`.
-
 ## Environment variables
 
 - `DATABASE_URL` — optional, overrides `config/database.yml`
@@ -126,16 +137,7 @@ Errors always look like `{ "error": { "code", "message", "details"? } }`.
 
 In development, put them in `backend/.env` (git-ignored; see `backend/.env.example`). Never commit keys.
 
-### AI assistant
-
-The assistant answers questions about the household's money, and can fill in the app's forms (new purchase,
-expense — also repeating ones —, income and bucket): the answer carries the values, the app opens its own form with
-them, and only the user's click saves. For a guided setup ("I earn 3000, split it into…, I pay rent 650…") it plans
-the steps once (income → buckets → repeating expenses) and the app opens each form in turn, to save or skip. The
-assistant never starts on its own. It can only call a few read-only tools that query the
-signed-in household's data (`app/services/assistant/tools.rb`); it has no access to the database, files or code beyond
-that. Providers are tried in order, and the next one is used when one is down, rate limited or has a bad key. Only
-metadata (provider, model, latency, tokens, error) is logged in `llm_calls`, never questions or answers.
+### AI providers
 
 - `LLM_PROVIDERS` — the order every AI task tries (default `local,claude,kimi,deepseek,gemini,openai`); providers without a key/model are skipped
 - `LLM_CHAT_PROVIDERS`, `LLM_RECEIPT_PROVIDERS` — optional: a different order for the assistant or for reading receipt photos (which needs models that see images)
